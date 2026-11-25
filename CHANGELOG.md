@@ -2,6 +2,14 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
+## [1.9.2] - 2026-11-25
+
+### Fixed
+
+- `GenerateErrorAuditJob` declares its `$timeout`. Setting it from the
+  constructor created a dynamic property, which PHP 8.2+ logs as a deprecation
+  on every run.
+
 ## [1.9.1] - 2026-08-29
 
 ### Fixed

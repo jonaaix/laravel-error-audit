@@ -20,6 +20,8 @@ class GenerateErrorAuditJob implements ShouldQueue
 
    public int $tries = 1;
 
+   public int $timeout;
+
    public function __construct(
       private readonly ?Carbon $since = null,
       private readonly ?Carbon $until = null,
