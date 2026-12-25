@@ -57,6 +57,8 @@ php artisan error-audit:send --sync --dry-run   # full run, no mail
 php artisan error-audit:send --sync  # first real report
 ```
 
+To show the report's times in another timezone than the application's, set `timezone`, e.g. `'timezone' => 'Europe/Berlin'`. It only affects what the report shows, not how logs are read.
+
 There is no built-in schedule — the application owns the timing:
 
 ```php
