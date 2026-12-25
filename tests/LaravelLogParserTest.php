@@ -93,6 +93,35 @@ it('leads the stack with the line that threw, which the trace itself leaves out'
    ]);
 });
 
+it('names the line that threw only once when the trace starts with it', function (): void {
+   $entries = parseLog(<<<'LOG'
+   [2026-07-23 08:14:22] production.ERROR: NOAUTH {"exception":"[object] (RedisException(code: 0): NOAUTH at /srv/app/Redis/Connector.php:116)
+   [stacktrace]
+   #0 /srv/app/Redis/Connector.php(116): Redis->select(0)
+   #1 /srv/app/helpers.php(393): App\\Redis\\Connector->connect()
+   "}
+   LOG);
+
+   expect($entries[0]->stackFrames)->toBe([
+      '/srv/app/Redis/Connector.php:116 Redis->select()',
+      '/srv/app/helpers.php:393 App\Redis\Connector->connect()',
+   ]);
+});
+
+it('keeps the line that threw when the trace starts on a line sharing its digits', function (): void {
+   $entries = parseLog(<<<'LOG'
+   [2026-07-23 08:14:22] production.ERROR: Broken {"exception":"[object] (RuntimeException(code: 0): Broken at /srv/app/Import.php:11)
+   [stacktrace]
+   #0 /srv/app/Import.php(116): App\\Import->row()
+   "}
+   LOG);
+
+   expect($entries[0]->stackFrames)->toBe([
+      '/srv/app/Import.php:11',
+      '/srv/app/Import.php:116 App\Import->row()',
+   ]);
+});
+
 it('ignores a numbered message line that is not a stack frame', function (): void {
    $entries = parseLog(<<<'LOG'
    [2026-07-23 08:14:22] production.ERROR: Import failed
