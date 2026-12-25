@@ -44,6 +44,19 @@ return [
 
    /*
    |--------------------------------------------------------------------------
+   | Timezone
+   |--------------------------------------------------------------------------
+   |
+   | The timezone the report shows its times in, such as "Europe/Berlin". Left
+   | null, it is the application's own. Logs and failed jobs are read in the
+   | application's timezone either way, because that is how they were written.
+   |
+   */
+
+   'timezone' => null,
+
+   /*
+   |--------------------------------------------------------------------------
    | Empty Reports
    |--------------------------------------------------------------------------
    |

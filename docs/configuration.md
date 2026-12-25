@@ -16,6 +16,17 @@ Everything below is a plain value in `config/error-audit.php`.
 `period` is any relative date string. `minimum_level` is the floor — `warning`
 includes warnings, errors, critical, alert and emergency.
 
+## Timezone
+
+```php
+'timezone' => null,
+```
+
+The timezone the report shows its times in, such as `Europe/Berlin`: the period,
+the date in the subject, the charts and when an issue was seen. Left `null`, it
+is the application's own. Logs and failed jobs are read in the application's
+timezone either way, and so are absolute dates given to `--since` and `--until`.
+
 ## Detailed issues
 
 ```php

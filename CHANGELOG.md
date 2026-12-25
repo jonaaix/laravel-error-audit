@@ -2,6 +2,20 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
+## [2.1.0] - Unreleased
+
+### Added
+
+- `timezone` sets the timezone the report shows its times in: the period, the
+  date in the subject, the charts and when an issue was seen. Left `null`, it is
+  the application's own, as before. Config files published earlier work without
+  the key.
+
+### Fixed
+
+- A log line written with its own UTC offset is shown and charted in the
+  report's timezone, no longer in the one it was written in.
+
 ## [2.0.2] - 2026-12-25
 
 ### Fixed

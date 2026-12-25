@@ -36,9 +36,10 @@ class ErrorAuditService
       $progress ??= new NullProgress;
       $until ??= Carbon::now();
       $since ??= $until->copy()->sub($this->period());
+      $timezone = $this->errorAudit->timezone();
 
       $progress->phase('Collecting entries — log channels and failed jobs');
-      $collected = $this->collector->collect($since, $until, $this->errorAudit->minimumLevel());
+      $collected = $this->collector->collect($since, $until, $this->errorAudit->minimumLevel(), $timezone);
       $progress->detail($this->describe($collected));
 
       $progress->phase('Rendering the timeline charts');
@@ -51,8 +52,8 @@ class ErrorAuditService
 
       return new AuditReport(
          applicationName: (string) config('app.name', 'Laravel'),
-         periodStart: $since,
-         periodEnd: $until,
+         periodStart: $since->copy()->setTimezone($timezone),
+         periodEnd: $until->copy()->setTimezone($timezone),
          issues: array_map(
             $this->issueRedactor->redact(...),
             $this->errorAudit->applyIssueFilters($collected->groupsBySeverity()),
