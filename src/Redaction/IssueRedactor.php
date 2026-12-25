@@ -92,6 +92,10 @@ class IssueRedactor
       $frames = $group->sample()?->stackFrames ?? [];
       $applicationFrames = array_values(array_filter($frames, $this->frames->isApplicationFrame(...)));
 
-      return array_slice($applicationFrames !== [] ? $applicationFrames : $frames, 0, self::STACK_FRAMES);
+      return array_slice(
+         $this->frames->withoutRepeatedLines($applicationFrames !== [] ? $applicationFrames : $frames),
+         0,
+         self::STACK_FRAMES,
+      );
    }
 }

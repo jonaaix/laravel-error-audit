@@ -2,6 +2,14 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
+## [2.0.2] - 2026-12-25
+
+### Fixed
+
+- An issue still named a line twice when only framework frames separated the two
+  mentions, as with a PHP warning in application code that Laravel turns into an
+  `ErrorException`, or a closure on the same line as its call.
+
 ## [2.0.1] - 2026-12-25
 
 ### Fixed
