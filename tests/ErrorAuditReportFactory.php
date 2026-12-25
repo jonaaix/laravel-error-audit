@@ -35,7 +35,7 @@ class ErrorAuditReportFactory
             message: $exceptionClass.' number '.$index,
             exceptionClass: $exceptionClass,
             stackFrames: ['app/Services/Import.php:'.(10 + $index).' Import->run()'],
-         ), $moment->format('Y-m-d H'));
+         ));
       }
 
       return $group;
@@ -51,7 +51,7 @@ class ErrorAuditReportFactory
       );
    }
 
-   public static function report(?string $chartPng = null): AuditReport
+   public static function report(?string $errorChartPng = null, ?string $warningChartPng = null): AuditReport
    {
       $definitions = [
          ['a1', 'Illuminate\Database\QueryException', 412, LogLevelEnum::Error],
@@ -75,7 +75,8 @@ class ErrorAuditReportFactory
          channels: ['daily', 'queue'],
          errorCount: 526,
          warningCount: 1444,
-         chartPng: $chartPng,
+         errorChartPng: $errorChartPng,
+         warningChartPng: $warningChartPng,
       );
    }
 

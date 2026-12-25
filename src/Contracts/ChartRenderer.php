@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Aaix\LaravelErrorAudit\Contracts;
 
-use Aaix\LaravelErrorAudit\Data\ChartSeries;
-use Aaix\LaravelErrorAudit\Data\TimelineBucket;
-
 interface ChartRenderer
 {
+   public const WIDTH = 252;
+
    /**
-    * Render the timeline as a PNG, or return null when this environment cannot
-    * produce one. A missing chart degrades the report; it never breaks it.
+    * Render one bar per value as a PNG shown at WIDTH, or return null when this
+    * environment cannot produce one. A missing chart degrades the report; it
+    * never breaks it.
     *
-    * @param  list<TimelineBucket>  $timeline
-    * @param  list<ChartSeries>  $series
+    * @param  list<string>  $labels
+    * @param  list<int>  $values
     */
-   public function render(array $timeline, array $series): ?string;
+   public function render(array $labels, array $values, string $colour): ?string;
 }

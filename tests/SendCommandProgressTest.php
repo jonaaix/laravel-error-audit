@@ -7,7 +7,7 @@ it('narrates a synchronous run phase by phase', function (): void {
 
    $this->artisan('error-audit:send', ['--sync' => true, '--dry-run' => true])
       ->expectsOutputToContain('Collecting entries — log channels and failed jobs')
-      ->expectsOutputToContain('Rendering the timeline chart')
+      ->expectsOutputToContain('Rendering the timeline charts')
       ->expectsOutputToContain('Dry run — no mail was sent.')
       ->assertSuccessful();
 });

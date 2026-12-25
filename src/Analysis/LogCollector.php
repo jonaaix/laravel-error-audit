@@ -104,7 +104,7 @@ class LogCollector
          normalizedMessage: $this->fingerprinter->signature($entry->message),
       );
 
-      $groups[$fingerprint]->add($entry, $bucketKey);
+      $groups[$fingerprint]->add($entry);
    }
 
    /**

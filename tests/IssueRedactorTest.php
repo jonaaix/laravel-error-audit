@@ -29,7 +29,7 @@ function redactedIssue(
       message: $message,
       exceptionClass: $exceptionClass,
       stackFrames: $frames,
-   ), '2026-07-23 08');
+   ));
 
    return (new IssueRedactor(new LogRedactor, new StackFrameNormaliser, $level))->redact($group);
 }

@@ -57,6 +57,19 @@ return [
 
    /*
    |--------------------------------------------------------------------------
+   | Detailed Issues
+   |--------------------------------------------------------------------------
+   |
+   | How many issues are shown with their message and stack trace, errors
+   | before warnings and the most frequent first. All others follow as one line
+   | each, because Gmail cuts a mail off at about 102 KB.
+   |
+   */
+
+   'detailed_issues' => 20,
+
+   /*
+   |--------------------------------------------------------------------------
    | Log Channels
    |--------------------------------------------------------------------------
    |
@@ -117,15 +130,14 @@ return [
    | Chart
    |--------------------------------------------------------------------------
    |
-   | Mail clients run no JavaScript, so the timeline is drawn straight to a PNG
-   | with ext-gd before the report is sent. If GD is unavailable the report
-   | simply goes out without a chart rather than failing.
+   | Mail clients run no JavaScript, so errors and warnings over time are drawn
+   | straight to a PNG with ext-gd before the report is sent. If GD is
+   | unavailable the report simply goes out without charts rather than failing.
+   | Name a TrueType font here to replace the bundled one.
    |
    */
 
    'chart' => [
-      'width' => 600,
-      'height' => 200,
       'font_path' => null,
    ],
 

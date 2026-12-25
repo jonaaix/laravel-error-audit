@@ -13,9 +13,6 @@ final class IssueGroup
 
    private ?LogEntry $sample = null;
 
-   /** @var array<string, int> */
-   private array $bucketCounts = [];
-
    /** @var array<string, true> */
    private array $channels = [];
 
@@ -32,11 +29,10 @@ final class IssueGroup
       public readonly string $normalizedMessage,
    ) {}
 
-   public function add(LogEntry $entry, string $bucketKey): void
+   public function add(LogEntry $entry): void
    {
       $this->count++;
       $this->channels[$entry->channel] = true;
-      $this->bucketCounts[$bucketKey] = ($this->bucketCounts[$bucketKey] ?? 0) + 1;
 
       if ($this->firstSeen === null || $entry->loggedAt->lessThan($this->firstSeen)) {
          $this->firstSeen = $entry->loggedAt->copy();
@@ -77,11 +73,6 @@ final class IssueGroup
    public function lastSeen(): Carbon
    {
       return $this->lastSeen ?? Carbon::now();
-   }
-
-   public function countInBucket(string $bucketKey): int
-   {
-      return $this->bucketCounts[$bucketKey] ?? 0;
    }
 
    /**

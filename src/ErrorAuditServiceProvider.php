@@ -41,16 +41,10 @@ class ErrorAuditServiceProvider extends ServiceProvider
          contextLevel: $app->make(ErrorAudit::class)->contextLevel(),
       ));
 
-      $this->app->scoped(ChartRenderer::class, function ($app): ChartRenderer {
-         $errorAudit = $app->make(ErrorAudit::class);
-
-         return new GdChartRenderer(
-            logger: $app->make('log'),
-            width: (int) $errorAudit->value('chart.width', 600),
-            height: (int) $errorAudit->value('chart.height', 200),
-            fontPath: $errorAudit->value('chart.font_path'),
-         );
-      });
+      $this->app->scoped(ChartRenderer::class, fn ($app): ChartRenderer => new GdChartRenderer(
+         logger: $app->make('log'),
+         fontPath: $app->make(ErrorAudit::class)->value('chart.font_path'),
+      ));
    }
 
    public function boot(): void

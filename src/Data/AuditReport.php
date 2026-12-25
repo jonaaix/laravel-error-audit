@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Aaix\LaravelErrorAudit\Data;
 
-use Aaix\LaravelErrorAudit\Sources\FailedJobsSource;
 use Illuminate\Support\Carbon;
 
 final class AuditReport
 {
    /**
-    * @param  list<AuditedIssue>  $issues
+    * @param  list<AuditedIssue>  $issues  Errors before warnings, most frequent first.
     * @param  list<TimelineBucket>  $timeline
     * @param  list<string>  $channels
     */
@@ -23,87 +22,18 @@ final class AuditReport
       public readonly array $channels,
       public readonly int $errorCount,
       public readonly int $warningCount,
-      public readonly ?string $chartPng = null,
+      public readonly ?string $errorChartPng = null,
+      public readonly ?string $warningChartPng = null,
    ) {}
-
-   public function periodDays(): int
-   {
-      return max(1, (int) round($this->periodStart->diffInHours($this->periodEnd) / 24));
-   }
-
-   public function periodLabel(): string
-   {
-      return trans_choice('{1}:count day|[2,*]:count days', $this->periodDays(), [
-         'count' => $this->periodDays(),
-      ]);
-   }
-
-   /**
-    * Naming the channel on every card is noise when there is only one; it is
-    * essential the moment a report spans several.
-    */
-   public function usesMultipleChannels(): bool
-   {
-      return count($this->channels) > 1;
-   }
-
-   /**
-    * Within a single day the date adds nothing the header did not already say.
-    */
-   public function formatTimestamp(Carbon $moment): string
-   {
-      return $this->periodDays() <= 1
-         ? $moment->format('H:i')
-         : $moment->format('d.m. H:i');
-   }
 
    public function errorTypeCount(): int
    {
-      return count(array_filter($this->issues, fn (AuditedIssue $issue): bool => $issue->group->level->isError()));
+      return count(array_filter($this->issues, fn (AuditedIssue $issue): bool => $issue->isError()));
    }
 
    public function warningTypeCount(): int
    {
-      return count(array_filter($this->issues, fn (AuditedIssue $issue): bool => ! $issue->group->level->isError()));
-   }
-
-   public function hasChart(): bool
-   {
-      return $this->chartPng !== null;
-   }
-
-   public function chartDataUri(): ?string
-   {
-      return $this->chartPng !== null
-         ? 'data:image/png;base64,'.base64_encode($this->chartPng)
-         : null;
-   }
-
-   /**
-    * Issues grouped for display: one section per channel so the reader knows
-    * where they are while scrolling — now the app log, now the queue, now
-    * nginx. The order is kept within each section, and failed jobs
-    * always form the last section. A group seen on several channels sections
-    * under the first channel it appeared on.
-    *
-    * @return array<string, list<AuditedIssue>>
-    */
-   public function issuesByChannel(): array
-   {
-      $sections = [];
-
-      foreach ($this->issues as $issue) {
-         $channel = $issue->group->channels()[0] ?? 'log';
-         $sections[$channel][] = $issue;
-      }
-
-      if (isset($sections[FailedJobsSource::CHANNEL])) {
-         $queue = $sections[FailedJobsSource::CHANNEL];
-         unset($sections[FailedJobsSource::CHANNEL]);
-         $sections[FailedJobsSource::CHANNEL] = $queue;
-      }
-
-      return $sections;
+      return $this->issueTypeCount() - $this->errorTypeCount();
    }
 
    public function issueTypeCount(): int
@@ -111,21 +41,40 @@ final class AuditReport
       return count($this->issues);
    }
 
+   /**
+    * @return list<AuditedIssue>
+    */
+   public function detailedIssues(int $limit): array
+   {
+      return array_slice($this->issues, 0, $limit);
+   }
+
+   /**
+    * @return list<AuditedIssue>
+    */
+   public function remainingIssues(int $limit): array
+   {
+      return array_slice($this->issues, $limit);
+   }
+
+   public function errorPeak(): int
+   {
+      return max([0, ...array_map(fn (TimelineBucket $bucket): int => $bucket->errors, $this->timeline)]);
+   }
+
+   public function warningPeak(): int
+   {
+      return max([0, ...array_map(fn (TimelineBucket $bucket): int => $bucket->warnings, $this->timeline)]);
+   }
+
+   public function isHourly(): bool
+   {
+      return count($this->timeline) < 2
+         || $this->timeline[0]->startsAt->diffInHours($this->timeline[1]->startsAt) <= 1;
+   }
+
    public function isEmpty(): bool
    {
       return $this->issues === [];
-   }
-
-   public function peakBucket(): ?TimelineBucket
-   {
-      $peak = null;
-
-      foreach ($this->timeline as $bucket) {
-         if ($peak === null || $bucket->total() > $peak->total()) {
-            $peak = $bucket;
-         }
-      }
-
-      return $peak?->total() > 0 ? $peak : null;
    }
 }

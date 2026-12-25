@@ -15,4 +15,9 @@ final class AuditedIssue
       public readonly ?string $message = null,
       public readonly array $stackFrames = [],
    ) {}
+
+   public function isError(): bool
+   {
+      return $this->group->level->isError();
+   }
 }
