@@ -66,6 +66,20 @@ it('turns a failed job into a log entry with class, job name and frames', functi
       ->and($entries[0]->loggedAt->toDateTimeString())->toBe('2026-07-26 03:15:00');
 });
 
+it('names the line that threw only once when the trace starts with it', function (): void {
+   createFailedJobsTable();
+   insertFailedJob(['exception' => implode("\n", [
+      'RedisException: NOAUTH in /var/www/app/Redis/Connector.php:116',
+      'Stack trace:',
+      '#0 /var/www/app/Redis/Connector.php(116): Redis->select(0)',
+      '#1 {main}',
+   ])]);
+
+   $entries = iterator_to_array($this->source->entries(...$this->window));
+
+   expect($entries[0]->stackFrames)->toBe(['/var/www/app/Redis/Connector.php:116 Redis->select()']);
+});
+
 it('only reads failed jobs inside the audited period', function (): void {
    createFailedJobsTable();
    insertFailedJob(['failed_at' => '2026-07-26 03:15:00', 'uuid' => 'inside']);

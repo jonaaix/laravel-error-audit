@@ -59,7 +59,19 @@ class StackFrameNormaliser
       return (bool) preg_match('#^(app|packages|routes|config|database|bootstrap)/#', $frame);
    }
 
-   public function location(string $file, string $line): string
+   /**
+    * @param  list<string>  $frames
+    * @return list<string>
+    */
+   public function leadWithThrower(string $file, string $line, array $frames): array
+   {
+      $thrower = $this->location($file, $line);
+
+      // When an internal PHP function threw, the first frame already names that line.
+      return str_starts_with(($frames[0] ?? '').' ', $thrower.' ') ? $frames : [$thrower, ...$frames];
+   }
+
+   private function location(string $file, string $line): string
    {
       return $this->relativePath($file).':'.$line;
    }

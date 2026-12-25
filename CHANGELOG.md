@@ -2,6 +2,13 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
+## [2.0.1] - Unreleased
+
+### Fixed
+
+- An issue no longer names the same line twice when a PHP function threw, such
+  as `Redis->select()`. The repeated line took the place of a stack frame.
+
 ## [2.0.0] - 2026-12-25
 
 ### Removed

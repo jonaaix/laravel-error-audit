@@ -136,7 +136,7 @@ class LaravelLogParser
          environment: $header['env'],
          message: $this->withoutContextBlob($raw),
          exceptionClass: $this->exceptionClass($raw),
-         stackFrames: [...$this->thrownAt($raw), ...$frames],
+         stackFrames: $this->framesFromThrower($raw, $frames),
       );
    }
 
@@ -150,13 +150,14 @@ class LaravelLogParser
    }
 
    /**
+    * @param  list<string>  $frames
     * @return list<string>
     */
-   private function thrownAt(string $message): array
+   private function framesFromThrower(string $message, array $frames): array
    {
       return preg_match(self::THROWN_AT, $message, $matches) === 1
-         ? [$this->frames->location($matches['file'], $matches['line'])]
-         : [];
+         ? $this->frames->leadWithThrower($matches['file'], $matches['line'], $frames)
+         : $frames;
    }
 
    private function exceptionClass(string $message): ?string

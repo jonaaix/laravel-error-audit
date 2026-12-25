@@ -135,9 +135,8 @@ class FailedJobsSource
          $message = trim($matches['message']);
       }
 
-      $stackFrames = preg_match('/\s+in\s+(?<file>\/\S+):(?<line>\d+)$/', $message, $matches) === 1
-         ? [$this->frames->location($matches['file'], $matches['line'])]
-         : [];
+      $namesThrower = preg_match('/\s+in\s+(?<file>\/\S+):(?<line>\d+)$/', $message, $thrower) === 1;
+      $stackFrames = [];
 
       $message = (string) preg_replace('/\s+in\s+\/\S+(?::\d+)?$/', '', $message);
 
@@ -149,6 +148,10 @@ class FailedJobsSource
                $stackFrames[] = $frame;
             }
          }
+      }
+
+      if ($namesThrower) {
+         $stackFrames = $this->frames->leadWithThrower($thrower['file'], $thrower['line'], $stackFrames);
       }
 
       return [$exceptionClass, $message, $stackFrames];
