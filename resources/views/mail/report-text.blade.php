@@ -1,6 +1,5 @@
-{{ $report->applicationName }} — {{ __('error audit') }}
+{!! $report->applicationName !!} — {{ __('error audit') }}
 {{ $report->periodStart->format('d.m.Y H:i') }} – {{ $report->periodEnd->format('d.m.Y H:i') }}
-{{ __('Status') }}: {{ $report->statusWord() }}
 
 {{ __('Errors') }}: {{ $report->errorCount }}
 
@@ -27,20 +26,15 @@
 @foreach ($issues as $issue)
 
 --------------------------------------------------
-{{ $issue->group->title() }} x{{ $issue->group->count() }}
+{!! $issue->title !!} x{{ $issue->group->count() }}
 
 {{ implode(', ', $issue->group->channels()) }} · {{ $issue->group->lastSeen()->format('d.m. H:i') }}
-@if ($issue->assessment)
-{{ __('Urgency') }}: {{ $issue->assessment->urgency->label() }} · {{ $issue->assessment->category->label() }}
-{{ $issue->assessment->title }}
-{{ __('Cause') }}: {{ $issue->assessment->likelyCause }}
-{{ __('Suggestion') }}: {{ $issue->assessment->suggestedAction }}
-@elseif ($issue->outcome->explanation())
-{{ $issue->outcome->explanation() }}
+@if ($issue->message)
+{!! $issue->message !!}
 @endif
+@foreach ($issue->stackFrames as $frame)
+{!! $frame !!}
+@endforeach
 @endforeach
 @endforeach
 @endif
-
---------------------------------------------------
-{{ $report->analysisFootnote() }}

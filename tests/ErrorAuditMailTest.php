@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-use Aaix\LaravelErrorAudit\Enums\AnalysisOutcomeEnum;
 use Aaix\LaravelErrorAudit\Mail\ErrorAuditMail;
 use Aaix\LaravelErrorAudit\Tests\ErrorAuditReportFactory;
 
-function renderAudit(bool $withAssessments = true): string
+function renderAudit(): string
 {
-   return (new ErrorAuditMail(ErrorAuditReportFactory::report($withAssessments)))->render();
+   return (new ErrorAuditMail(ErrorAuditReportFactory::report()))->render();
 }
 
 it('opens with the package name and the analysed period', function (): void {
@@ -58,15 +57,10 @@ it('leaves the chart out when none could be rendered', function (): void {
    expect(renderAudit())->not->toContain('<img');
 });
 
-it('sorts issues by urgency', function (): void {
+it('keeps the order of the report', function (): void {
    $html = renderAudit();
 
    expect(strpos($html, 'QueryException'))->toBeLessThan(strpos($html, 'NotFoundHttpException'));
-});
-
-it('reports the analysis cost and coverage', function (): void {
-   expect(renderAudit())->toContain('5 of 5 issue types analysed by AI')
-      ->and(renderAudit())->toContain('0.0041');
 });
 
 it('inlines the packaged theme instead of the framework default', function (): void {
@@ -79,25 +73,6 @@ it('leads the subject with the Audit keyword and date, then the two counts, then
    expect($envelope->subject)->toBe('Audit 23.07. — 526 ERRORS · 1.444 WARNINGS — Acme IMS');
 });
 
-it('states plainly when an issue was not analysed', function (): void {
-   expect(renderAudit(withAssessments: false))->toContain('beyond the analysis budget');
-});
-
-it('names the reason an issue went unanalysed instead of always blaming the budget', function (AnalysisOutcomeEnum $outcome, string $expected): void {
-   $html = (new ErrorAuditMail(unanalysedReport($outcome)))->render();
-
-   expect($html)->toContain($expected);
-
-   if ($outcome !== AnalysisOutcomeEnum::SkippedBudget) {
-      expect($html)->not->toContain('beyond the analysis budget');
-   }
-})->with([
-   'ai switched off' => [AnalysisOutcomeEnum::Disabled, 'AI analysis is switched off'],
-   'daily cost limit' => [AnalysisOutcomeEnum::SkippedCost, 'daily analysis cost limit'],
-   'provider call failed' => [AnalysisOutcomeEnum::Failed, 'request to the AI provider failed'],
-   'budget exhausted' => [AnalysisOutcomeEnum::SkippedBudget, 'beyond the analysis budget'],
-]);
-
 it('ships a plain text alternative without markup', function (): void {
    $report = ErrorAuditReportFactory::report();
    $content = (new ErrorAuditMail($report))->content();
@@ -108,41 +83,14 @@ it('ships a plain text alternative without markup', function (): void {
 
    expect($text)->toContain('Acme IMS')
       ->and($text)->toContain('QueryException')
+      ->and($text)->toContain('app/Services/Import.php:20')
       ->and($text)->not->toContain('<table');
 });
 
-
-
-function unanalysedReport(AnalysisOutcomeEnum $outcome): \Aaix\LaravelErrorAudit\Data\AuditReport
-{
-   $base = ErrorAuditReportFactory::report(withAssessments: false);
-
-   return new \Aaix\LaravelErrorAudit\Data\AuditReport(
-      applicationName: $base->applicationName,
-      periodStart: $base->periodStart,
-      periodEnd: $base->periodEnd,
-      issues: array_map(fn (\Aaix\LaravelErrorAudit\Data\AuditedIssue $issue) => new \Aaix\LaravelErrorAudit\Data\AuditedIssue(
-         group: $issue->group,
-         assessment: null,
-         outcome: $outcome,
-      ), $base->issues),
-      timeline: $base->timeline,
-      channels: $base->channels,
-      errorCount: $base->errorCount,
-      warningCount: $base->warningCount,
-      analysedIssueCount: 0,
-      analysisCostUsd: 0.0,
-      analysisModel: null,
-      discardedEntryCount: 0,
-   );
-}
-
 function multiChannelReport(): \Aaix\LaravelErrorAudit\Data\AuditReport
 {
-   $issue = fn (string $fingerprint, string $class, string $channel) => new \Aaix\LaravelErrorAudit\Data\AuditedIssue(
-      group: ErrorAuditReportFactory::group($fingerprint, $class, 3, channel: $channel),
-      assessment: null,
-      outcome: \Aaix\LaravelErrorAudit\Enums\AnalysisOutcomeEnum::SkippedBudget,
+   $issue = fn (string $fingerprint, string $class, string $channel) => ErrorAuditReportFactory::issue(
+      ErrorAuditReportFactory::group($fingerprint, $class, 3, channel: $channel),
    );
 
    return new \Aaix\LaravelErrorAudit\Data\AuditReport(
@@ -158,10 +106,6 @@ function multiChannelReport(): \Aaix\LaravelErrorAudit\Data\AuditReport
       channels: ['daily', 'nginx', 'failed-jobs'],
       errorCount: 9,
       warningCount: 0,
-      analysedIssueCount: 0,
-      analysisCostUsd: 0.0,
-      analysisModel: null,
-      discardedEntryCount: 0,
    );
 }
 
@@ -187,41 +131,4 @@ it('draws no channel divider when every issue shares one channel', function (): 
    $html = renderAudit();
 
    expect($html)->not->toContain('<table class="audit-channel-divider');
-});
-
-it('states how much of the input token budget the analysis used', function (): void {
-   $html = renderAudit();
-
-   expect($html)->toContain('Input used: ~12,840 of 40,000 tokens.');
-});
-
-it('words the analysis footnote as separated sentences', function (): void {
-   $report = ErrorAuditReportFactory::report();
-
-   expect($report->analysisFootnote())->toBe(
-      '5 of 5 issue types analysed by AI. Input used: ~12,840 of 40,000 tokens. Analysis cost: 0.0041 USD (claude-haiku-4-5).'
-   );
-});
-
-it('shows the token budget even when everything came from cache', function (): void {
-   $report = new \Aaix\LaravelErrorAudit\Data\AuditReport(
-      applicationName: 'Acme IMS',
-      periodStart: \Illuminate\Support\Carbon::parse('2026-07-22 07:00:00'),
-      periodEnd: \Illuminate\Support\Carbon::parse('2026-07-23 07:00:00'),
-      issues: ErrorAuditReportFactory::report()->issues,
-      timeline: [],
-      channels: ['daily'],
-      errorCount: 5,
-      warningCount: 0,
-      analysedIssueCount: 5,
-      analysisCostUsd: 0.0255,
-      analysisModel: 'gemini-3.5-flash-lite',
-      discardedEntryCount: 0,
-      analysisInputTokens: 0,
-      analysisMaxInputTokens: 40000,
-   );
-
-   expect($report->analysisFootnote())->toBe(
-      '5 of 5 issue types analysed by AI. Input used: ~0 of 40,000 tokens. Analysis cost: 0.0255 USD (gemini-3.5-flash-lite).'
-   );
 });

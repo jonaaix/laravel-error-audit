@@ -4,19 +4,14 @@ declare(strict_types=1);
 
 namespace Aaix\LaravelErrorAudit;
 
-use Aaix\LaravelErrorAudit\Analysis\AssessmentStore;
-use Aaix\LaravelErrorAudit\Analysis\DailyCostLedger;
-use Aaix\LaravelErrorAudit\Analysis\IssuePayloadBuilder;
-use Aaix\LaravelErrorAudit\Analysis\SourceContext;
 use Aaix\LaravelErrorAudit\Charts\GdChartRenderer;
-use Aaix\LaravelErrorAudit\Console\PreviewErrorAuditCmd;
-use Aaix\LaravelErrorAudit\Contracts\ChartRenderer;
 use Aaix\LaravelErrorAudit\Console\SendErrorAuditCmd;
-use Aaix\LaravelErrorAudit\Parsing\LaravelLogParser;
-use Aaix\LaravelErrorAudit\Redaction\LogRedactor;
-use Illuminate\Contracts\Cache\Factory as CacheFactory;
-use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Aaix\LaravelErrorAudit\Contracts\ChartRenderer;
 use Aaix\LaravelErrorAudit\Http\PreviewErrorAuditController;
+use Aaix\LaravelErrorAudit\Parsing\StackFrameNormaliser;
+use Aaix\LaravelErrorAudit\Redaction\IssueRedactor;
+use Aaix\LaravelErrorAudit\Redaction\LogRedactor;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -40,17 +35,11 @@ class ErrorAuditServiceProvider extends ServiceProvider
          );
       });
 
-      $this->app->scoped(AssessmentStore::class, function ($app): AssessmentStore {
-         $store = $app->make(ErrorAudit::class)->value('cache.store');
-
-         return new AssessmentStore($app->make(CacheFactory::class)->store($store));
-      });
-
-      $this->app->scoped(DailyCostLedger::class, function ($app): DailyCostLedger {
-         $store = $app->make(ErrorAudit::class)->value('cache.store');
-
-         return new DailyCostLedger($app->make(CacheFactory::class)->store($store));
-      });
+      $this->app->scoped(IssueRedactor::class, fn ($app): IssueRedactor => new IssueRedactor(
+         redactor: $app->make(LogRedactor::class),
+         frames: $app->make(StackFrameNormaliser::class),
+         contextLevel: $app->make(ErrorAudit::class)->contextLevel(),
+      ));
 
       $this->app->scoped(ChartRenderer::class, function ($app): ChartRenderer {
          $errorAudit = $app->make(ErrorAudit::class);
@@ -62,41 +51,6 @@ class ErrorAuditServiceProvider extends ServiceProvider
             fontPath: $errorAudit->value('chart.font_path'),
          );
       });
-
-      $this->app->scoped(LaravelLogParser::class, function ($app): LaravelLogParser {
-         return new LaravelLogParser(
-            self::intOrNull($app->make(ErrorAudit::class)->value('ai.max_stack_frames'))
-         );
-      });
-
-      $this->app->scoped(IssuePayloadBuilder::class, function ($app): IssuePayloadBuilder {
-         $errorAudit = $app->make(ErrorAudit::class);
-
-         $sourceContext = null;
-
-         if ($errorAudit->value('ai.include_source_files', false)) {
-            $sourceContext = new SourceContext(
-               redactor: $app->make(LogRedactor::class),
-               basePath: $app->basePath(),
-               maxFileBytes: (int) $errorAudit->value('ai.max_source_file_bytes', 200000),
-            );
-         }
-
-         return new IssuePayloadBuilder(
-            redactor: $app->make(LogRedactor::class),
-            contextLevel: $errorAudit->contextLevel(),
-            samplesPerIssue: (int) $errorAudit->value('ai.samples_per_issue', 2),
-            maxSampleCharacters: self::intOrNull($errorAudit->value('ai.max_sample_characters')),
-            maxStackFrames: self::intOrNull($errorAudit->value('ai.max_stack_frames')),
-            sourceContext: $sourceContext,
-            maxIssueTokens: self::intOrNull($errorAudit->value('ai.max_tokens_per_issue', 20000)),
-         );
-      });
-   }
-
-   private static function intOrNull(mixed $value): ?int
-   {
-      return $value === null ? null : (int) $value;
    }
 
    public function boot(): void
@@ -107,7 +61,6 @@ class ErrorAuditServiceProvider extends ServiceProvider
       if ($this->app->runningInConsole()) {
          $this->commands([
             SendErrorAuditCmd::class,
-            PreviewErrorAuditCmd::class,
          ]);
 
          $this->publishes([

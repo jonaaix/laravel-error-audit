@@ -6,14 +6,10 @@ namespace Aaix\LaravelErrorAudit\Tests;
 
 use Aaix\LaravelErrorAudit\Data\AuditedIssue;
 use Aaix\LaravelErrorAudit\Data\AuditReport;
-use Aaix\LaravelErrorAudit\Data\IssueAssessment;
 use Aaix\LaravelErrorAudit\Data\IssueGroup;
 use Aaix\LaravelErrorAudit\Data\LogEntry;
 use Aaix\LaravelErrorAudit\Data\TimelineBucket;
-use Aaix\LaravelErrorAudit\Enums\AnalysisOutcomeEnum;
-use Aaix\LaravelErrorAudit\Enums\IssueCategoryEnum;
 use Aaix\LaravelErrorAudit\Enums\LogLevelEnum;
-use Aaix\LaravelErrorAudit\Enums\UrgencyEnum;
 use Illuminate\Support\Carbon;
 
 class ErrorAuditReportFactory
@@ -45,48 +41,41 @@ class ErrorAuditReportFactory
       return $group;
    }
 
-   public static function report(bool $withAssessments = true, ?string $chartPng = null): AuditReport
+   public static function issue(IssueGroup $group): AuditedIssue
+   {
+      return new AuditedIssue(
+         group: $group,
+         title: $group->title(),
+         message: $group->sample()?->message,
+         stackFrames: $group->sample()?->stackFrames ?? [],
+      );
+   }
+
+   public static function report(?string $chartPng = null): AuditReport
    {
       $definitions = [
-         ['a1', 'Illuminate\Database\QueryException', 412, UrgencyEnum::Critical, IssueCategoryEnum::Bug, LogLevelEnum::Error],
-         ['b2', 'RedisException', 96, UrgencyEnum::High, IssueCategoryEnum::Infrastructure, LogLevelEnum::Error],
-         ['c3', 'App\Exceptions\PaymentDeclined', 18, UrgencyEnum::Medium, IssueCategoryEnum::Integration, LogLevelEnum::Error],
-         ['d4', 'ErrorException', 240, UrgencyEnum::Low, IssueCategoryEnum::Deprecation, LogLevelEnum::Warning],
-         ['e5', 'NotFoundHttpException', 1204, UrgencyEnum::Noise, IssueCategoryEnum::Noise, LogLevelEnum::Warning],
+         ['a1', 'Illuminate\Database\QueryException', 412, LogLevelEnum::Error],
+         ['b2', 'RedisException', 96, LogLevelEnum::Error],
+         ['c3', 'App\Exceptions\PaymentDeclined', 18, LogLevelEnum::Error],
+         ['e5', 'NotFoundHttpException', 1204, LogLevelEnum::Warning],
+         ['d4', 'ErrorException', 240, LogLevelEnum::Warning],
       ];
-
-      $issues = [];
-
-      foreach ($definitions as $index => [$fingerprint, $class, $count, $urgency, $category, $level]) {
-         $issues[] = new AuditedIssue(
-            group: self::group($fingerprint, $class, min($count, 24), $level),
-            assessment: $withAssessments ? new IssueAssessment(
-               $urgency,
-               $category,
-               'The '.class_basename($class).' surfaces while writing the nightly reconciliation batch.',
-               'A migration adding the reconciliation table was never applied on this environment.',
-               'Run the pending migration, then re-queue the failed batch from the horizon dashboard.',
-            ) : null,
-            outcome: $withAssessments ? AnalysisOutcomeEnum::Analysed : AnalysisOutcomeEnum::SkippedBudget,
-         );
-      }
 
       return new AuditReport(
          applicationName: 'Acme IMS',
          periodStart: Carbon::parse('2026-07-22 07:00:00'),
          periodEnd: Carbon::parse('2026-07-23 07:00:00'),
-         issues: $issues,
+         issues: array_map(
+            fn (array $definition): AuditedIssue => self::issue(
+               self::group($definition[0], $definition[1], min($definition[2], 24), $definition[3]),
+            ),
+            $definitions,
+         ),
          timeline: self::timeline(),
          channels: ['daily', 'queue'],
          errorCount: 526,
          warningCount: 1444,
-         analysedIssueCount: $withAssessments ? 5 : 0,
-         analysisCostUsd: $withAssessments ? 0.0041 : 0.0,
-         analysisModel: $withAssessments ? 'claude-haiku-4-5' : null,
-         discardedEntryCount: 0,
          chartPng: $chartPng,
-         analysisInputTokens: $withAssessments ? 12840 : 0,
-         analysisMaxInputTokens: $withAssessments ? 40000 : 0,
       );
    }
 

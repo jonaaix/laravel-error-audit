@@ -24,9 +24,6 @@ class ErrorAuditMail extends Mailable
    {
       return new Envelope(
          subject: $this->statusSubject(),
-         metadata: [
-            'error-audit-status' => $this->report->statusWord(),
-         ],
       );
    }
 

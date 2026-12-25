@@ -78,6 +78,30 @@ it('reads the exception class out of the serialised context', function (): void 
    expect($entries[0]->exceptionClass)->toBe('RedisException');
 });
 
+it('leads the stack with the line that threw, which the trace itself leaves out', function (): void {
+   $entries = parseLog(<<<'LOG'
+   [2026-07-23 08:14:22] production.ERROR: Look at this {"exception":"[object] (RuntimeException(code: 0): Look at this at /srv/app/Services/OrderSync.php:132)
+   [stacktrace]
+   #0 /srv/app/Jobs/SyncOrderJob.php(58): App\\Services\\OrderSync->run()
+   #1 {main}
+   "}
+   LOG);
+
+   expect($entries[0]->stackFrames)->toBe([
+      '/srv/app/Services/OrderSync.php:132',
+      '/srv/app/Jobs/SyncOrderJob.php:58 App\Services\OrderSync->run()',
+   ]);
+});
+
+it('ignores a numbered message line that is not a stack frame', function (): void {
+   $entries = parseLog(<<<'LOG'
+   [2026-07-23 08:14:22] production.ERROR: Import failed
+   #3 token abc-secret was rejected
+   LOG);
+
+   expect($entries[0]->stackFrames)->toBeEmpty();
+});
+
 it('unescapes namespaced exception classes from the context', function (): void {
    $entries = parseLog(
       '[2026-07-23 08:14:22] production.ERROR: SQL broke {"exception":"[object] (Illuminate\\\\Database\\\\QueryException(code: 42S02): nope)"}'

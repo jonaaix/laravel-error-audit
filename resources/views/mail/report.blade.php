@@ -54,12 +54,6 @@ h1, h2, h3, .audit-title, .audit-card-title, .audit-card-count, .header a { colo
 @endforeach
 @endif
 
-<x-slot:subcopy>
-<x-mail::subcopy>
-{{ $report->analysisFootnote() }}
-</x-mail::subcopy>
-</x-slot:subcopy>
-
 <x-slot:footer>
 <x-mail::footer>
 © {{ date('Y') }} {{ config('app.name') }}

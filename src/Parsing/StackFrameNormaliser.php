@@ -8,7 +8,7 @@ namespace Aaix\LaravelErrorAudit\Parsing;
  * Reduces a raw stack trace line to file, line and the invoked method, in the
  * same shape regardless of where the trace came from — a log file or the
  * queue's failed-job store. Argument values never survive normalisation, so
- * they cannot leak into an analysis payload.
+ * they cannot leak into a report.
  */
 class StackFrameNormaliser
 {
@@ -32,13 +32,13 @@ class StackFrameNormaliser
       $call = null;
 
       if (preg_match('/^(?<file>.+?)\((?<line>\d+)\)\s*:\s*(?<call>.*)$/', $body, $parts) === 1) {
-         $location = $this->relativePath($parts['file']).':'.$parts['line'];
+         $location = $this->location($parts['file'], $parts['line']);
          $call = $parts['call'];
       } elseif (preg_match('/^\[internal function\]\s*:\s*(?<call>.*)$/', $body, $parts) === 1) {
          $location = '[internal]';
          $call = $parts['call'];
       } else {
-         return $this->relativePath($body);
+         return null;
       }
 
       $call = preg_replace('/\(.*$/s', '()', trim($call)) ?? '';
@@ -57,6 +57,11 @@ class StackFrameNormaliser
       }
 
       return (bool) preg_match('#^(app|packages|routes|config|database|bootstrap)/#', $frame);
+   }
+
+   public function location(string $file, string $line): string
+   {
+      return $this->relativePath($file).':'.$line;
    }
 
    private function relativePath(string $path): string

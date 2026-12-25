@@ -23,14 +23,14 @@ class LaravelLogParser
     */
    private const EXCEPTION_CONTEXT = '/\[object\]\s*\((?<class>[A-Za-z_][A-Za-z0-9_\\\\]*)\s*\(code/';
 
+   private const THROWN_AT = '/\[object\]\s*\(.* at (?<file>\S+):(?<line>\d+)\)/';
+
    private const CONTEXT_BLOB = '/\s*\{"(?:exception|userId|email)".*$/s';
 
    private readonly StackFrameNormaliser $frames;
 
-   public function __construct(
-      private readonly ?int $maxStackFrames = null,
-      ?StackFrameNormaliser $frames = null,
-   ) {
+   public function __construct(?StackFrameNormaliser $frames = null)
+   {
       $this->frames = $frames ?? new StackFrameNormaliser;
    }
 
@@ -54,7 +54,6 @@ class LaravelLogParser
 
       $header = null;
       $frames = [];
-      $appFrame = null;
 
       try {
          while (($line = fgets($handle)) !== false) {
@@ -62,7 +61,7 @@ class LaravelLogParser
 
             if (preg_match(self::HEADER, $line, $matches) === 1) {
                if ($header !== null) {
-                  $entry = $this->build($header, $frames, $appFrame, $file, $since, $until, $minimumLevel);
+                  $entry = $this->build($header, $frames, $file, $since, $until, $minimumLevel);
 
                   if ($entry !== null) {
                      yield $entry;
@@ -71,7 +70,6 @@ class LaravelLogParser
 
                $header = $matches;
                $frames = [];
-               $appFrame = null;
 
                continue;
             }
@@ -86,17 +84,11 @@ class LaravelLogParser
                continue;
             }
 
-            if ($this->maxStackFrames === null || count($frames) < $this->maxStackFrames) {
-               $frames[] = $frame;
-            }
-
-            if ($appFrame === null && $this->frames->isApplicationFrame($frame)) {
-               $appFrame = $frame;
-            }
+            $frames[] = $frame;
          }
 
          if ($header !== null) {
-            $entry = $this->build($header, $frames, $appFrame, $file, $since, $until, $minimumLevel);
+            $entry = $this->build($header, $frames, $file, $since, $until, $minimumLevel);
 
             if ($entry !== null) {
                yield $entry;
@@ -114,7 +106,6 @@ class LaravelLogParser
    private function build(
       array $header,
       array $frames,
-      ?string $appFrame,
       DiscoveredLogFile $file,
       Carbon $since,
       Carbon $until,
@@ -145,18 +136,27 @@ class LaravelLogParser
          environment: $header['env'],
          message: $this->withoutContextBlob($raw),
          exceptionClass: $this->exceptionClass($raw),
-         stackFrames: $frames,
-         appFrame: $appFrame,
+         stackFrames: [...$this->thrownAt($raw), ...$frames],
       );
    }
 
    /**
     * The serialised context repeats the message and the trace verbatim. Both are
-    * already captured, so carrying it further only inflates the analysis payload.
+    * already captured, so carrying it further only inflates the report.
     */
    private function withoutContextBlob(string $message): string
    {
       return rtrim((string) preg_replace(self::CONTEXT_BLOB, '', $message));
+   }
+
+   /**
+    * @return list<string>
+    */
+   private function thrownAt(string $message): array
+   {
+      return preg_match(self::THROWN_AT, $message, $matches) === 1
+         ? [$this->frames->location($matches['file'], $matches['line'])]
+         : [];
    }
 
    private function exceptionClass(string $message): ?string

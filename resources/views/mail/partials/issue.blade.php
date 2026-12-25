@@ -1,17 +1,8 @@
 @php
    use Aaix\LaravelErrorAudit\Sources\FailedJobsSource;
-   use Aaix\LaravelErrorAudit\Support\CodePath;
 
-   $assessment = $issue->assessment;
    $level = $issue->group->level;
    $isQueue = in_array(FailedJobsSource::CHANNEL, $issue->group->channels(), true);
-   $codePath = CodePath::shorten($issue->group->codePath());
-   $prio = $assessment?->urgency->badgeStyle();
-
-   $title = $assessment?->title ?: $issue->group->title();
-   $unanalysedReason = $issue->outcome->explanation();
-   $origin = array_filter([$codePath, $issue->group->exceptionClass]);
-
    $lastSeenTime = $report->formatTimestamp($issue->group->lastSeen());
 @endphp
 <table class="audit-card" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-left: 4px solid {{ $level->textColor() }};">
@@ -20,7 +11,7 @@
 <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
 <tr>
 <td class="audit-card-badges" valign="top">
-<span class="audit-badge" style="background-color: {{ $level->tintColor() }}; color: {{ $level->textColor() }};">{{ $level->label() }}</span>@if ($isQueue) <span class="audit-badge audit-badge-queue">&#8635;&nbsp;{{ __('QUEUE') }}</span>@endif @if ($assessment) <span class="audit-badge audit-badge-prio" style="background-color: {{ $prio['background'] }}; color: {{ $prio['text'] }}; border-color: {{ $prio['border'] }};">&#10023;&nbsp;{{ __('PRIO') }}&nbsp;{{ strtoupper($assessment->urgency->label()) }}</span>@endif
+<span class="audit-badge" style="background-color: {{ $level->tintColor() }}; color: {{ $level->textColor() }};">{{ $level->label() }}</span>@if ($isQueue) <span class="audit-badge audit-badge-queue">&#8635;&nbsp;{{ __('QUEUE') }}</span>@endif
 </td>
 <td class="audit-card-figure" valign="middle" align="right" width="90">
 <span class="audit-card-count"><span class="audit-card-count-mark">&times;</span>{{ number_format($issue->group->count(), 0, ',', '.') }}</span>
@@ -28,26 +19,17 @@
 </tr>
 </table>
 
-<p class="audit-card-title">{{ $title }}</p>
-@if ($origin)
-<p class="audit-card-origin">{!! implode('<br>', array_map('e', $origin)) !!}</p>
+<p class="audit-card-title">{{ $issue->title }}</p>
+@if ($issue->stackFrames)
+<p class="audit-card-origin">{!! implode('<br>', array_map('e', $issue->stackFrames)) !!}</p>
 @endif
 </td>
 </tr>
 
-@if ($assessment)
+@if ($issue->message)
 <tr>
 <td class="audit-card-detail">
-<p class="audit-card-key">{{ __('Cause') }}</p>
-<p class="audit-card-value">{{ $assessment->likelyCause }}</p>
-<p class="audit-card-key">{{ __('Suggestion') }}</p>
-<p class="audit-card-value audit-card-value-last">{{ $assessment->suggestedAction }}</p>
-</td>
-</tr>
-@elseif ($unanalysedReason)
-<tr>
-<td class="audit-card-detail">
-<p class="audit-card-unanalysed">{{ $unanalysedReason }}</p>
+<p class="audit-card-value audit-card-value-last">{{ $issue->message }}</p>
 </td>
 </tr>
 @endif

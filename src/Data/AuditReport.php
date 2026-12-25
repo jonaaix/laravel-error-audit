@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Aaix\LaravelErrorAudit\Data;
 
-use Aaix\LaravelErrorAudit\Enums\UrgencyEnum;
 use Aaix\LaravelErrorAudit\Sources\FailedJobsSource;
 use Illuminate\Support\Carbon;
 
@@ -24,13 +23,7 @@ final class AuditReport
       public readonly array $channels,
       public readonly int $errorCount,
       public readonly int $warningCount,
-      public readonly int $analysedIssueCount,
-      public readonly float $analysisCostUsd,
-      public readonly ?string $analysisModel,
-      public readonly int $discardedEntryCount,
       public readonly ?string $chartPng = null,
-      public readonly int $analysisInputTokens = 0,
-      public readonly int $analysisMaxInputTokens = 0,
    ) {}
 
    public function periodDays(): int
@@ -89,7 +82,7 @@ final class AuditReport
    /**
     * Issues grouped for display: one section per channel so the reader knows
     * where they are while scrolling — now the app log, now the queue, now
-    * nginx. The urgency order is kept within each section, and failed jobs
+    * nginx. The order is kept within each section, and failed jobs
     * always form the last section. A group seen on several channels sections
     * under the first channel it appeared on.
     *
@@ -113,39 +106,6 @@ final class AuditReport
       return $sections;
    }
 
-   /**
-    * The analysis footnote as one string, so both mail variants word and
-    * space it identically: coverage, this run's input budget, true cost.
-    */
-   public function analysisFootnote(): string
-   {
-      $parts = [
-         __(':analysed of :total issue types analysed by AI.', [
-            'analysed' => $this->analysedIssueCount,
-            'total' => $this->issueTypeCount(),
-         ]),
-      ];
-
-      if ($this->analysisMaxInputTokens > 0) {
-         $parts[] = __('Input used: ~:used of :max tokens.', [
-            'used' => number_format($this->analysisInputTokens),
-            'max' => number_format($this->analysisMaxInputTokens),
-         ]);
-      } elseif ($this->analysisInputTokens > 0) {
-         $parts[] = __('Input used: ~:used tokens.', [
-            'used' => number_format($this->analysisInputTokens),
-         ]);
-      }
-
-      if ($this->analysisCostUsd > 0) {
-         $parts[] = __('Analysis cost: :cost USD', ['cost' => number_format($this->analysisCostUsd, 4)])
-            .($this->analysisModel !== null ? ' ('.$this->analysisModel.')' : '')
-            .'.';
-      }
-
-      return implode(' ', $parts);
-   }
-
    public function issueTypeCount(): int
    {
       return count($this->issues);
@@ -154,49 +114,6 @@ final class AuditReport
    public function isEmpty(): bool
    {
       return $this->issues === [];
-   }
-
-   public function highestUrgency(): UrgencyEnum
-   {
-      $highest = UrgencyEnum::Noise;
-
-      foreach ($this->issues as $issue) {
-         if ($issue->assessment === null) {
-            continue;
-         }
-
-         if ($issue->assessment->urgency->rank() < $highest->rank()) {
-            $highest = $issue->assessment->urgency;
-         }
-      }
-
-      return $highest;
-   }
-
-   public function statusWord(): string
-   {
-      if ($this->isEmpty()) {
-         return __('quiet');
-      }
-
-      return match ($this->highestUrgency()) {
-         UrgencyEnum::Critical, UrgencyEnum::High => __('critical'),
-         UrgencyEnum::Medium => __('notable'),
-         default => __('quiet'),
-      };
-   }
-
-   public function statusColor(): string
-   {
-      if ($this->isEmpty()) {
-         return '#6B7280';
-      }
-
-      return match ($this->highestUrgency()) {
-         UrgencyEnum::Critical, UrgencyEnum::High => '#DC2626',
-         UrgencyEnum::Medium => '#B45309',
-         default => '#6B7280',
-      };
    }
 
    public function peakBucket(): ?TimelineBucket
@@ -211,5 +128,4 @@ final class AuditReport
 
       return $peak?->total() > 0 ? $peak : null;
    }
-
 }

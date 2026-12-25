@@ -12,7 +12,7 @@ it('renders the preview for a valid period', function (): void {
 });
 
 it('falls back to the default period instead of crashing on a malformed since', function (): void {
-   $this->get('/error-audit/preview?since='.urlencode('24 hours?refresh=1'))
+   $this->get('/error-audit/preview?since='.urlencode('24 hours?fresh=1'))
       ->assertOk()
       ->assertSee('Laravel Error Audit', false);
 });

@@ -18,7 +18,7 @@ use RuntimeException;
  *
  * Config files are static and, once cached, frozen at deploy time. An
  * application that keeps its recipients in a settings table or lets an
- * administrator pick the model needs to answer at runtime instead, so each key
+ * administrator pick the period needs to answer at runtime instead, so each key
  * accepts a closure that is asked first and falls back to config when it
  * returns null.
  */
@@ -37,7 +37,7 @@ class ErrorAudit
 
    /**
     * Resolve any configuration key at runtime, addressed exactly as it appears
-    * in the config file: "ai.model", "redaction.context_level", "channels.exclude".
+    * in the config file: "period", "redaction.context_level", "channels.exclude".
     */
    public function resolveUsing(string $key, Closure $resolver): static
    {
@@ -79,16 +79,6 @@ class ErrorAudit
       return $this->resolveUsing('channels_for_notification', $resolver);
    }
 
-   public function providerUsing(Closure $resolver): static
-   {
-      return $this->resolveUsing('ai.provider', $resolver);
-   }
-
-   public function modelUsing(Closure $resolver): static
-   {
-      return $this->resolveUsing('ai.model', $resolver);
-   }
-
    public function periodUsing(Closure $resolver): static
    {
       return $this->resolveUsing('period', $resolver);
@@ -113,8 +103,7 @@ class ErrorAudit
    }
 
    /**
-    * Drop issues before they reach the analysis, and therefore before they cost
-    * anything. Return false to discard the issue.
+    * Drop issues before they reach the report. Return false to discard the issue.
     */
    public function filterIssues(Closure $filter): static
    {
@@ -218,11 +207,6 @@ class ErrorAudit
       return $level instanceof LogLevelEnum
          ? $level
          : (LogLevelEnum::tryFromLabel((string) $level) ?? LogLevelEnum::Warning);
-   }
-
-   public function aiEnabled(): bool
-   {
-      return (bool) $this->value('ai.enabled', true);
    }
 
    /**

@@ -25,7 +25,6 @@ class GenerateErrorAuditJob implements ShouldQueue
    public function __construct(
       private readonly ?Carbon $since = null,
       private readonly ?Carbon $until = null,
-      private readonly bool $refresh = false,
    ) {
       $errorAudit = app(ErrorAudit::class);
 
@@ -36,6 +35,6 @@ class GenerateErrorAuditJob implements ShouldQueue
 
    public function handle(ErrorAuditService $service, ErrorAuditDispatcher $dispatcher): void
    {
-      $dispatcher->send($service->generate($this->since, $this->until, $this->refresh));
+      $dispatcher->send($service->generate($this->since, $this->until));
    }
 }

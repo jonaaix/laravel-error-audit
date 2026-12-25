@@ -29,7 +29,6 @@ class LogCollector
       Carbon $since,
       Carbon $until,
       LogLevelEnum $minimumLevel,
-      int $samplesPerIssue = 2,
    ): CollectedLogs {
       $hourly = $since->diffInHours($until) <= self::HOURLY_THRESHOLD_HOURS;
       $timeline = $this->buildTimeline($since, $until, $hourly);
@@ -46,13 +45,13 @@ class LogCollector
          }
 
          foreach ($this->parser->parse($file, $since, $until, $minimumLevel) as $entry) {
-            $this->ingest($entry, $hourly, $samplesPerIssue, $groups, $timeline, $channels, $errorCount, $warningCount);
+            $this->ingest($entry, $hourly, $groups, $timeline, $channels, $errorCount, $warningCount);
          }
       }
 
       foreach ($this->failedJobs->entries($since, $until) as $entry) {
          if ($entry->level->isAtLeast($minimumLevel)) {
-            $this->ingest($entry, $hourly, $samplesPerIssue, $groups, $timeline, $channels, $errorCount, $warningCount);
+            $this->ingest($entry, $hourly, $groups, $timeline, $channels, $errorCount, $warningCount);
          }
       }
 
@@ -73,7 +72,6 @@ class LogCollector
    private function ingest(
       LogEntry $entry,
       bool $hourly,
-      int $samplesPerIssue,
       array &$groups,
       array &$timeline,
       array &$channels,
@@ -104,7 +102,6 @@ class LogCollector
          level: $entry->level,
          exceptionClass: $entry->exceptionClass,
          normalizedMessage: $this->fingerprinter->signature($entry->message),
-         sampleLimit: $samplesPerIssue,
       );
 
       $groups[$fingerprint]->add($entry, $bucketKey);
