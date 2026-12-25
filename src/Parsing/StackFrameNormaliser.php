@@ -14,6 +14,8 @@ class StackFrameNormaliser
 {
    private const FRAME = '/^#\d+\s+(?<body>.*)$/';
 
+   private const LINE = '/^.+?:\d+(?=\s|$)/';
+
    public function normalise(string $line): ?string
    {
       $line = trim($line);
@@ -69,6 +71,28 @@ class StackFrameNormaliser
 
       // When an internal PHP function threw, the first frame already names that line.
       return str_starts_with(($frames[0] ?? '').' ', $thrower.' ') ? $frames : [$thrower, ...$frames];
+   }
+
+   /**
+    * @param  list<string>  $frames
+    * @return list<string>
+    */
+   public function withoutRepeatedLines(array $frames): array
+   {
+      $distinct = [];
+      $previous = null;
+
+      foreach ($frames as $frame) {
+         $line = preg_match(self::LINE, $frame, $matches) === 1 ? $matches[0] : $frame;
+
+         if ($line !== $previous) {
+            $distinct[] = $frame;
+         }
+
+         $previous = $line;
+      }
+
+      return $distinct;
    }
 
    private function location(string $file, string $line): string

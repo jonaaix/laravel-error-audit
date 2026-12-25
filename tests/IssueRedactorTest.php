@@ -82,6 +82,44 @@ it('shows application frames instead of the framework frames around them', funct
    ]);
 });
 
+it('names a line once when only framework frames separate its repetitions', function (): void {
+   $issue = redactedIssue('Undefined variable $title', 'ErrorException', [
+      'app/Pages/ProductDetailProps.php:220',
+      'vendor/laravel/framework/src/HandleExceptions.php:267 HandleExceptions->handleError()',
+      'app/Pages/ProductDetailProps.php:220 HandleExceptions->{closure}()',
+      'app/Pages/ProductDetailProps.php:57 ProductDetailProps->description()',
+      'app/Pages/ProductDetail.php:18 ProductDetailProps->toArray()',
+   ]);
+
+   expect($issue->stackFrames)->toBe([
+      'app/Pages/ProductDetailProps.php:220',
+      'app/Pages/ProductDetailProps.php:57 ProductDetailProps->description()',
+      'app/Pages/ProductDetail.php:18 ProductDetailProps->toArray()',
+   ]);
+});
+
+it('names a line once when a closure and its call share it further down the trace', function (): void {
+   $issue = redactedIssue('Boom', frames: [
+      'app/Queries/Lookup.php:282 Lookup->load()',
+      'app/Queries/Lookup.php:196 Lookup->{closure}()',
+      'vendor/laravel/framework/src/Collection.php:810 array_map()',
+      'app/Queries/Lookup.php:196 Collection->mapWithKeys()',
+      'app/Queries/Lookup.php:19 Lookup->all()',
+   ]);
+
+   expect($issue->stackFrames)->toBe([
+      'app/Queries/Lookup.php:282 Lookup->load()',
+      'app/Queries/Lookup.php:196 Lookup->{closure}()',
+      'app/Queries/Lookup.php:19 Lookup->all()',
+   ]);
+});
+
+it('keeps a line that comes back after another one', function (): void {
+   $frames = ['app/Tree.php:10 Tree->walk()', 'app/Tree.php:20 Tree->visit()', 'app/Tree.php:10 Tree->walk()'];
+
+   expect(redactedIssue('Boom', frames: $frames)->stackFrames)->toBe($frames);
+});
+
 it('falls back to the first frames when none belongs to the application', function (): void {
    expect(redactedIssue('Boom', frames: ['vendor/a.php:1 A->run()'])->stackFrames)->toBe(['vendor/a.php:1 A->run()']);
 });
