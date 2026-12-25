@@ -57,6 +57,19 @@ return [
 
    /*
    |--------------------------------------------------------------------------
+   | Detailed Issues
+   |--------------------------------------------------------------------------
+   |
+   | How many issues are shown with their message and stack trace, errors
+   | before warnings and the most frequent first. All others follow as one line
+   | each, because Gmail cuts a mail off at about 102 KB.
+   |
+   */
+
+   'detailed_issues' => 20,
+
+   /*
+   |--------------------------------------------------------------------------
    | Log Channels
    |--------------------------------------------------------------------------
    |
@@ -92,69 +105,16 @@ return [
 
    /*
    |--------------------------------------------------------------------------
-   | Artificial Intelligence
-   |--------------------------------------------------------------------------
-   |
-   | The package ships a working default: Gemini's cheapest text model, which is
-   | more than enough for classifying an error and writing a few short fields.
-   | Point it at any provider and model laravel/ai supports to change it. Only
-   | the provider's API key belongs in the environment; the choice of provider
-   | and model is configuration and lives here.
-   |
-   | Each distinct issue is analysed once and cached by fingerprint, so
-   | recurring issues never cost a second request.
-   |
-   */
-
-   'ai' => [
-      'enabled' => true,
-      'provider' => 'gemini',
-      'model' => 'gemini-3.5-flash-lite',
-      'timeout' => 120,
-
-      // The analysis is capped by money, because money is what a budget is
-      // actually about: the daily limit sums what the provider truly billed,
-      // accumulated per calendar day across all runs, and stops new requests
-      // once spent. Issues skipped this way still appear in the report with
-      // their counts and are analysed on a later day.
-      //
-      // The structural caps exist for setups that prefer them — every cap is
-      // optional, null switches it off, and whichever caps are set all apply.
-      'max_issues_per_run' => null,
-      'max_input_tokens' => null,
-      'max_daily_cost_usd' => 1.00,
-      'max_tokens_per_issue' => 20000,
-      'samples_per_issue' => 1,
-      'max_sample_characters' => null,
-      'max_stack_frames' => null,
-
-      // Send the application source files named in a stack trace along with the
-      // error. It sharpens the analysis considerably — the model reads the code
-      // at the failure site instead of guessing at it.
-      //
-      // NOTE: this means your own source code reaches the configured AI provider.
-      // Redaction still runs over every file, but if that is unacceptable in your
-      // environment, set this to false. Run "php artisan error-audit:preview" to
-      // see exactly which files would be sent.
-      'include_source_files' => true,
-      'max_source_file_bytes' => 200000,
-   ],
-
-   /*
-   |--------------------------------------------------------------------------
    | Redaction
    |--------------------------------------------------------------------------
    |
-   | Log content is sent to a third party provider, so redaction always runs
-   | and cannot be disabled. "context_level" controls how much of an entry is
-   | eligible for transmission in the first place:
+   | Error messages travel by mail, so credentials and personal data are masked
+   | first. This always runs and cannot be disabled. "context_level" controls
+   | how much of an entry reaches the report in the first place:
    |
    |   class_only   - exception class and counts only
-   |   message_only - adds the redacted message
-   |   full         - adds redacted stack frames
-   |
-   | Run "php artisan error-audit:preview" to inspect the exact payload that
-   | would leave the application, without performing a single API call.
+   |   message_only - adds the masked message
+   |   full         - adds the first application frames of the stack trace
    |
    */
 
@@ -170,15 +130,14 @@ return [
    | Chart
    |--------------------------------------------------------------------------
    |
-   | Mail clients run no JavaScript, so the timeline is drawn straight to a PNG
-   | with ext-gd before the report is sent. If GD is unavailable the report
-   | simply goes out without a chart rather than failing.
+   | Mail clients run no JavaScript, so errors and warnings over time are drawn
+   | straight to a PNG with ext-gd before the report is sent. If GD is
+   | unavailable the report simply goes out without charts rather than failing.
+   | Name a TrueType font here to replace the bundled one.
    |
    */
 
    'chart' => [
-      'width' => 600,
-      'height' => 200,
       'font_path' => null,
    ],
 
@@ -215,22 +174,6 @@ return [
       'connection' => null,
       'queue' => null,
       'timeout' => 1800,
-   ],
-
-   /*
-   |--------------------------------------------------------------------------
-   | Assessment Cache
-   |--------------------------------------------------------------------------
-   |
-   | Assessments are kept in the framework cache, keyed by issue fingerprint,
-   | so a known issue is never sent to the provider twice. The package ships no
-   | schema and no migration; clearing the cache costs one re-analysis. Leave
-   | null to use the application's default store.
-   |
-   */
-
-   'cache' => [
-      'store' => null,
    ],
 
 ];

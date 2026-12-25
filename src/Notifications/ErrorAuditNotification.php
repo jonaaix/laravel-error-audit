@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Aaix\LaravelErrorAudit\Notifications;
 
+use Aaix\LaravelErrorAudit\Data\AuditedIssue;
 use Aaix\LaravelErrorAudit\Data\AuditReport;
 use Aaix\LaravelErrorAudit\ErrorAudit;
 use Aaix\LaravelErrorAudit\Mail\ErrorAuditMail;
@@ -77,21 +78,20 @@ class ErrorAuditNotification extends Notification
    {
       return [
          'application' => $this->report->applicationName,
-         'status' => $this->report->statusWord(),
          'period_start' => $this->report->periodStart->toIso8601String(),
          'period_end' => $this->report->periodEnd->toIso8601String(),
          'errors' => $this->report->errorCount,
          'warnings' => $this->report->warningCount,
          'issue_types' => $this->report->issueTypeCount(),
-         'analysis_cost_usd' => $this->report->analysisCostUsd,
-         'issues' => array_map(fn ($issue): array => [
-            'type' => $issue->group->title(),
+         'issues' => array_map(fn (AuditedIssue $issue): array => [
+            'title' => $issue->title,
+            'level' => $issue->group->level->value,
             'count' => $issue->group->count(),
-            'urgency' => $issue->assessment?->urgency->value,
-            'category' => $issue->assessment?->category->value,
-            'title' => $issue->assessment?->title,
-            'likely_cause' => $issue->assessment?->likelyCause,
-            'suggested_action' => $issue->assessment?->suggestedAction,
+            'message' => $issue->message,
+            'stack_frames' => $issue->stackFrames,
+            'channels' => $issue->group->channels(),
+            'first_seen' => $issue->group->firstSeen()->toIso8601String(),
+            'last_seen' => $issue->group->lastSeen()->toIso8601String(),
          ], $this->report->issues),
       ];
    }

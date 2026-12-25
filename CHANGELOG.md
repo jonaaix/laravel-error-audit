@@ -2,13 +2,59 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
-## [1.9.2] - 2026-11-25
+## [2.0.0] - 2026-12-25
+
+### Removed
+
+- **Breaking.** The AI analysis, with everything that belonged to it: urgency,
+  category, cause and suggestion, the cost and token budgets, and the
+  dependencies `laravel/ai` and `aaix/laravel-ai-costs`. The package calls no
+  outside service any more.
+- **Breaking.** The command `error-audit:preview`, the option `--refresh` of
+  `error-audit:send`, and `?prompts=1` and `?refresh=1` on the preview route.
+
+### Added
+
+- Each issue shows its masked error message and up to three application frames
+  of its stack trace. The line that threw leads them; PHP's own trace leaves it
+  out.
+- `detailed_issues` limits how many issues get a card, 20 by default. The others
+  follow as one line each, so Gmail does not cut the mail off.
+
+### Changed
+
+- **Breaking.** The mail is redesigned: the number of errors and warnings in two
+  tiles, each with its own chart, then one card per issue, errors first. Its
+  HTML is put together from the mail blocks of `cape-ui/laravel-php`, which is a
+  new dependency; the HTML mail is no longer a Blade view.
+- The charts are transparent PNGs, so dark mode no longer shows a white box.
+- The subject leads with the two numbers.
 
 ### Fixed
 
 - `GenerateErrorAuditJob` declares its `$timeout`. Setting it from the
   constructor created a dynamic property, which PHP 8.2+ logs as a deprecation
   on every run.
+
+### Migration from 1.x
+
+- Scheduled calls: drop `--refresh` from `error-audit:send`. Everything else
+  about the command stays.
+- `config/error-audit.php`: delete the sections `ai` and `cache` and the keys
+  `chart.width` and `chart.height`. Left in place they are ignored. All other
+  keys keep their names and meaning; `detailed_issues` is new.
+- `ErrorAudit::providerUsing()` and `ErrorAudit::modelUsing()` are gone; remove
+  the calls.
+- Remove `laravel/ai` and `aaix/laravel-ai-costs` from your own `composer.json`
+  if nothing else uses them, along with the provider's API key.
+- Delete the views published with `error-audit-views`. The HTML views have no
+  effect any more, and a plain text view from 1.x breaks the mail because it
+  reads data that is gone. The plain text view can be published again.
+- Custom notification channels: `toArray()` no longer carries `status` and
+  `analysis_cost_usd`, and an issue now has the keys `title`, `level`, `count`,
+  `message`, `stack_frames`, `channels`, `first_seen` and `last_seen`.
+- Code using the classes directly: `AuditReport`, `AuditedIssue`, `IssueGroup`,
+  `ChartRenderer` and `AuditProgress` have new signatures.
 
 ## [1.9.1] - 2026-08-29
 

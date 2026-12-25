@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Aaix\LaravelErrorAudit\ErrorAudit channelsUsing(\Closure $resolver)
  * @method static \Aaix\LaravelErrorAudit\ErrorAudit senderUsing(\Closure $resolver)
  * @method static \Aaix\LaravelErrorAudit\ErrorAudit mailerUsing(\Closure $resolver)
- * @method static \Aaix\LaravelErrorAudit\ErrorAudit providerUsing(\Closure $resolver)
- * @method static \Aaix\LaravelErrorAudit\ErrorAudit modelUsing(\Closure $resolver)
  * @method static \Aaix\LaravelErrorAudit\ErrorAudit periodUsing(\Closure $resolver)
  * @method static \Aaix\LaravelErrorAudit\ErrorAudit minimumLevelUsing(\Closure $resolver)
  * @method static \Aaix\LaravelErrorAudit\ErrorAudit contextLevelUsing(\Closure $resolver)

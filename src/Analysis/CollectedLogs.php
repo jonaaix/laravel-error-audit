@@ -25,11 +25,11 @@ final class CollectedLogs
    /**
     * @return list<IssueGroup>
     */
-   public function groupsByFrequency(): array
+   public function groupsBySeverity(): array
    {
       $groups = array_values($this->groups);
 
-      usort($groups, fn (IssueGroup $a, IssueGroup $b): int => $b->count() <=> $a->count());
+      usort($groups, fn (IssueGroup $a, IssueGroup $b): int => [$b->level->isError(), $b->count()] <=> [$a->level->isError(), $a->count()]);
 
       return $groups;
    }

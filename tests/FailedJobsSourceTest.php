@@ -61,7 +61,8 @@ it('turns a failed job into a log entry with class, job name and frames', functi
       ->and($entries[0]->channel)->toBe('failed-jobs')
       ->and($entries[0]->exceptionClass)->toBe('RuntimeException')
       ->and($entries[0]->message)->toBe('Job App\Jobs\SyncOrders failed: Order 4711 no longer exists')
-      ->and($entries[0]->stackFrames)->toHaveCount(2)
+      ->and($entries[0]->stackFrames[0])->toEndWith('app/Jobs/SyncOrders.php:52')
+      ->and($entries[0]->stackFrames)->toHaveCount(3)
       ->and($entries[0]->loggedAt->toDateTimeString())->toBe('2026-07-26 03:15:00');
 });
 

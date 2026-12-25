@@ -19,7 +19,6 @@ abstract class TestCase extends Orchestra
       $app['config']->set('app.name', 'Acme IMS');
       $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
       $app['config']->set('cache.default', 'array');
-      $app['config']->set('error-audit.ai.enabled', false);
       $app['config']->set('error-audit.preview.enabled', true);
    }
 }

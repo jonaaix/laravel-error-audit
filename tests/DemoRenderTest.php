@@ -2,17 +2,15 @@
 
 declare(strict_types=1);
 
-use Aaix\LaravelErrorAudit\Charts\GdChartRenderer;
-use Aaix\LaravelErrorAudit\Charts\TimelineSeriesBuilder;
+use Aaix\LaravelErrorAudit\Contracts\ChartRenderer;
 use Aaix\LaravelErrorAudit\Data\AuditedIssue;
 use Aaix\LaravelErrorAudit\Data\AuditReport;
-use Aaix\LaravelErrorAudit\Data\IssueAssessment;
-use Aaix\LaravelErrorAudit\Enums\AnalysisOutcomeEnum;
-use Aaix\LaravelErrorAudit\Enums\IssueCategoryEnum;
+use Aaix\LaravelErrorAudit\Data\IssueGroup;
+use Aaix\LaravelErrorAudit\Data\LogEntry;
+use Aaix\LaravelErrorAudit\Data\TimelineBucket;
 use Aaix\LaravelErrorAudit\Enums\LogLevelEnum;
-use Aaix\LaravelErrorAudit\Enums\UrgencyEnum;
 use Aaix\LaravelErrorAudit\Mail\ErrorAuditMail;
-use Aaix\LaravelErrorAudit\Tests\ErrorAuditReportFactory;
+use Illuminate\Support\Carbon;
 
 /**
  * Renders demo.html in the project root — a browsable preview of the report
@@ -20,76 +18,63 @@ use Aaix\LaravelErrorAudit\Tests\ErrorAuditReportFactory;
  * current, so the committed file never drifts from the templates.
  */
 it('renders the demo report to demo.html', function (): void {
-   $assessment = fn (UrgencyEnum $urgency, IssueCategoryEnum $category, string $title, string $cause, string $action) => new IssueAssessment($urgency, $category, $title, $cause, $action);
+   config()->set('error-audit.detailed_issues', 5);
 
-   $groups = [
-      'a1' => ErrorAuditReportFactory::group('a1', 'Illuminate\Database\QueryException', 24, LogLevelEnum::Error, 'daily'),
-      'a2' => ErrorAuditReportFactory::group('a2', 'App\Exceptions\PaymentDeclined', 8, LogLevelEnum::Error, 'daily'),
-      'a3' => ErrorAuditReportFactory::group('a3', 'ErrorException', 19, LogLevelEnum::Warning, 'daily'),
-      'q1' => ErrorAuditReportFactory::group('q1', 'RuntimeException', 17, LogLevelEnum::Error, 'failed-jobs'),
-      'q2' => ErrorAuditReportFactory::group('q2', 'App\Exceptions\ExportTimeout', 4, LogLevelEnum::Error, 'failed-jobs'),
-      'n1' => ErrorAuditReportFactory::group('n1', 'UpstreamTimeout', 63, LogLevelEnum::Warning, 'nginx'),
-   ];
+   $issue = function (string $class, int $count, string $channel, string $first, string $last, string $message, array $frames, LogLevelEnum $level = LogLevelEnum::Error): AuditedIssue {
+      $group = new IssueGroup($class, $level, $class, $message);
 
-   $issues = [
-      new AuditedIssue($groups['a1'], $assessment(
-         UrgencyEnum::Critical, IssueCategoryEnum::Bug,
-         'Nightly reconciliation writes into a missing table',
-         'A migration adding the reconciliation table was never applied on this environment.',
-         'Run the pending migration, then re-queue the failed batch from the Horizon dashboard.',
-      ), AnalysisOutcomeEnum::Analysed),
-      new AuditedIssue($groups['a2'], $assessment(
-         UrgencyEnum::Medium, IssueCategoryEnum::Integration,
-         'Payment provider declines cards issued outside the EU',
-         'The provider profile is configured with an EU-only acquiring route.',
-         'Confirm the intended market coverage with the provider dashboard settings.',
-      ), AnalysisOutcomeEnum::Analysed),
-      new AuditedIssue($groups['a3'], $assessment(
-         UrgencyEnum::Low, IssueCategoryEnum::Deprecation,
-         'Deprecated null coalescing on a typed property',
-         'A dependency calls a setter that PHP 8.4 flags as deprecated.',
-         'Update the aaix/legacy-import package to ^3.2 where this is fixed.',
-      ), AnalysisOutcomeEnum::Analysed),
-      new AuditedIssue($groups['q1'], $assessment(
-         UrgencyEnum::High, IssueCategoryEnum::Infrastructure,
-         'Order sync jobs exhaust retries against the ERP endpoint',
-         'The ERP API rejects the sync payload since the last schema change.',
-         'Replay one failed job with horizon:forget after deploying the new mapping.',
-      ), AnalysisOutcomeEnum::Analysed),
-      new AuditedIssue($groups['q2'], null, AnalysisOutcomeEnum::SkippedCost),
-      new AuditedIssue($groups['n1'], $assessment(
-         UrgencyEnum::Noise, IssueCategoryEnum::Noise,
-         'Sporadic upstream timeouts from the image resizer',
-         'The resizer cold-starts under low traffic and misses the 5s proxy timeout.',
-         'Raise proxy_read_timeout for the resizer location or keep one instance warm.',
-      ), AnalysisOutcomeEnum::Analysed),
-   ];
+      foreach (range(1, $count) as $occurrence) {
+         $group->add(new LogEntry(
+            loggedAt: Carbon::parse($occurrence === $count ? $last : $first),
+            level: $level,
+            channel: $channel,
+            environment: 'production',
+            message: $message,
+            exceptionClass: $class,
+            stackFrames: $frames,
+         ));
+      }
 
-   $base = ErrorAuditReportFactory::report();
+      return new AuditedIssue($group, $class, $message, $frames);
+   };
+
+   $errors = [0, 0, 1, 0, 2, 1, 0, 1, 0, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 16, 9, 5];
+   $warnings = [2, 3, 4, 5, 6, 7, 6, 5, 4, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1, 2, 3, 4, 3, 2];
+   $start = Carbon::parse('2026-07-22 07:00:00');
+
+   $timeline = array_map(function (int $hour) use ($errors, $warnings, $start): TimelineBucket {
+      $moment = $start->copy()->addHours($hour);
+
+      return new TimelineBucket($moment->format('Y-m-d H'), $moment, $moment->format('H'), $errors[$hour], $warnings[$hour]);
+   }, array_keys($errors));
+
+   $labels = array_map(fn (TimelineBucket $bucket): string => $bucket->label, $timeline);
+   $charts = app(ChartRenderer::class);
 
    $report = new AuditReport(
       applicationName: 'Acme IMS',
-      periodStart: $base->periodStart,
-      periodEnd: $base->periodEnd,
-      issues: $issues,
-      timeline: $base->timeline,
+      periodStart: $start,
+      periodEnd: Carbon::parse('2026-07-23 07:00:00'),
+      issues: [
+         $issue('QueryException', 24, 'daily', '2026-07-23 03:00', '2026-07-23 05:41', "SQLSTATE[42S02]: Base table or view not found: 1146 Table 'acme.reconciliations' doesn't exist", ['app/Services/Reconciliation/BatchWriter.php:88', 'app/Jobs/ReconcileOrdersJob.php:41', 'app/Console/ReconcileCmd.php:27']),
+         $issue('RuntimeException', 17, 'failed-jobs', '2026-07-23 03:04', '2026-07-23 04:56', 'ERP rejected the order for {email}: field "vat_ref" is required', ['app/Services/Erp/OrderSync.php:132', 'app/Jobs/SyncOrderJob.php:58']),
+         $issue('PaymentDeclined', 8, 'daily', '2026-07-22 09:12', '2026-07-22 17:20', 'Provider declined card {card-number} with code 51', ['app/Services/Payment/Checkout.php:214', 'app/Http/Controllers/PaymentController.php:63']),
+         $issue('ExportTimeout', 4, 'failed-jobs', '2026-07-23 05:10', '2026-07-23 06:32', 'Export stopped after 300 seconds at row 48,210', ['app/Exports/StockExport.php:97', 'app/Jobs/ExportStockJob.php:35']),
+         $issue('UpstreamTimeout', 63, 'nginx', '2026-07-22 07:02', '2026-07-23 06:51', 'Image resizer did not respond within 5 seconds', ['app/Services/Media/Resizer.php:51'], LogLevelEnum::Warning),
+         $issue('ErrorException', 19, 'daily', '2026-07-22 08:15', '2026-07-23 06:40', 'Implicitly marking parameter $options as nullable is deprecated', ['app/Support/LegacyImport.php:18'], LogLevelEnum::Warning),
+      ],
+      timeline: $timeline,
       channels: ['daily', 'nginx', 'failed-jobs'],
-      errorCount: 53,
-      warningCount: 82,
-      analysedIssueCount: 5,
-      analysisCostUsd: 0.0087,
-      analysisModel: 'gemini-3.5-flash-lite',
-      discardedEntryCount: 0,
-      chartPng: app(GdChartRenderer::class)->render(
-         $base->timeline,
-         app(TimelineSeriesBuilder::class)->build($groups, $base->timeline),
-      ),
+      errorCount: array_sum($errors),
+      warningCount: array_sum($warnings),
+      errorChartPng: $charts->render($labels, $errors, '#e7000b'),
+      warningChartPng: $charts->render($labels, $warnings, '#e17100'),
    );
 
    $html = (new ErrorAuditMail($report))->render();
 
    file_put_contents(__DIR__.'/../demo.html', $html);
 
-   expect($html)->toContain('audit-channel-divider')
-      ->and($html)->toContain('audit-badge-queue');
+   expect($html)->toContain('4 different, up to 16 per hour')
+      ->and($html)->toContain('Further warnings');
 });

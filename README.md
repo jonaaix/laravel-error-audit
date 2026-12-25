@@ -7,7 +7,7 @@
 <h1 align="center">Laravel Error Audit</h1>
 
 <p align="center">
-AI-assisted daily audit of your Laravel log files, delivered by email.
+Daily audit of your Laravel log files, delivered by email.
 </p>
 
 <p align="center">
@@ -20,10 +20,10 @@ AI-assisted daily audit of your Laravel log files, delivered by email.
 ---
 
 Sentry, Kibana and their peers are built for live monitoring at scale. Most applications do not need that. They need a short,
-honest answer to one question every morning: **what broke yesterday, and does any of it belong in today's plan?**
+honest answer to one question every morning: **what broke in the last 24 hours, and how often?**
 
-This package answers it. It reads every file based log channel your application defines, groups errors and warnings by cause,
-has an AI model assess each distinct issue once, and mails you the result.
+This package answers it. It reads every file based log channel your application defines, groups errors and warnings by cause
+and mails you the result: two numbers, two charts, and one card per issue.
 
 ## Installation
 
@@ -50,14 +50,6 @@ blocks the scheduler:
 Schedule::command('error-audit:send')->dailyAt('07:00');
 ```
 
-**Preview before anything leaves your application**
-
-Log content is sent to a third party AI provider. Inspect exactly what would be sent first — this makes no API call:
-
-```bash
-php artisan error-audit:preview
-```
-
 **Run it manually**
 
 ```bash
@@ -71,12 +63,10 @@ php artisan error-audit:send --since="48 hours" --dry-run
    reach a log file — are read from the failed-job table and included as issues too.
 2. **Group** — entries are fingerprinted so the same failure lands in one group regardless of the ids, paths, timestamps or
    addresses it carries.
-3. **Redact** — credentials, tokens, personal data and generated-looking strings are masked before anything leaves the
-   application. A sample that ends up mostly masked is discarded rather than sent half redacted.
-4. **Assess** — each distinct issue is analysed **once** and cached by fingerprint. Ten thousand occurrences of the same
-   exception cost one request; an issue already assessed yesterday costs nothing at all.
-5. **Deliver** — a responsive email built from Laravel's own mail components, with counters, a timeline chart and one card per
-   issue sorted by urgency.
+3. **Redact** — credentials, tokens, personal data and generated-looking strings are masked before an error message enters the
+   report. A message that ends up mostly masked is hidden altogether.
+4. **Deliver** — a responsive email with the number of errors and warnings, a chart for each, and one card per issue with its
+   message and the first application frames of its stack trace.
 
 ### Documentation
 

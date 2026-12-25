@@ -6,7 +6,7 @@ not enough.
 ## Runtime configuration
 
 Config files are frozen once cached at deploy time. If your settings live in a
-database, or an administrator picks the model, register a resolver — it is asked
+database, register a resolver — it is asked
 on every read, so a change takes effect immediately.
 
 ```php
@@ -15,17 +15,17 @@ use Aaix\LaravelErrorAudit\Facades\ErrorAudit;
 public function boot(): void
 {
     ErrorAudit::recipientsUsing(fn () => Setting::get('audit_recipients'));
-    ErrorAudit::modelUsing(fn () => Setting::get('audit_model'));
+    ErrorAudit::periodUsing(fn () => Setting::get('audit_period'));
 }
 ```
 
 Named resolvers exist for the common keys (`recipientsUsing`, `senderUsing`,
-`modelUsing`, `providerUsing`, `periodUsing`, `minimumLevelUsing`,
+`mailerUsing`, `periodUsing`, `minimumLevelUsing`,
 `contextLevelUsing`, `redactUsing`, `notifiableUsing`, `channelsUsing`). Anything
 else is reachable by name, and a resolver returning `null` falls back to config:
 
 ```php
-ErrorAudit::resolveUsing('ai.max_issues_per_run', fn () => $team->auditQuota());
+ErrorAudit::resolveUsing('detailed_issues', fn () => $team->auditLength());
 ```
 
 ## Delivery
@@ -39,7 +39,7 @@ ErrorAudit::channelsUsing(fn () => ['mail', 'slack']);
 ```
 
 The notification's `toArray()` carries the whole report — counts and every issue
-with its urgency, cause and suggestion — so a custom channel can render it any
+with its message and stack frames — so a custom channel can render it any
 way it likes. To adjust the mail just before it goes out:
 
 ```php
@@ -50,8 +50,7 @@ ErrorAudit::sending(function ($mail, $report) {
 
 ## Filtering issues
 
-Drop issues before they reach the analysis, and therefore before they cost
-anything:
+Leave issues out of the report. The totals and the charts still count them:
 
 ```php
 ErrorAudit::filterIssues(
@@ -106,23 +105,6 @@ nothing — nothing fails, nothing warns.
 Left null, generation runs on the application's default connection. Name one
 only to keep the audit off a busy queue.
 
-## Assessment cache
-
-```php
-'cache' => [
-    'store' => null,
-],
-```
-
-Assessments live in the framework cache, keyed by fingerprint — no schema, no
-migration. Name a store to keep the assessments out of a cache you flush
-regularly. Losing the entries is harmless: the affected issues are analysed
-once more, nothing else changes.
-
-The cache only saves requests — it never changes what the report says. A report
-is a pure function of its time window: it describes the logs of that window and
-nothing else, so the same period always yields the same report.
-
 ## Preview route
 
 Off by default. The one deliberate environment switch in the package, so it
@@ -140,9 +122,8 @@ ERROR_AUDIT_PREVIEW=true
 ],
 ```
 
-- `/error-audit/preview` renders the report exactly as it would be mailed.
-- `/error-audit/preview?prompts=1` shows every prompt sent to the AI provider,
-  with no API call made.
+`/error-audit/preview` renders the report exactly as it would be mailed. It
+accepts `?since=24+hours` and `?until=`, and keeps the report for six hours —
+add `?fresh=1` to rebuild it.
 
-Both accept `?since=24+hours` and `?until=`. Keep it off in production, or guard
-it with your own middleware.
+Keep it off in production, or guard it with your own middleware.

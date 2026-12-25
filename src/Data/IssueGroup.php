@@ -11,11 +11,7 @@ final class IssueGroup
 {
    private const TITLE_LENGTH = 100;
 
-   /** @var list<LogEntry> */
-   private array $samples = [];
-
-   /** @var array<string, int> */
-   private array $bucketCounts = [];
+   private ?LogEntry $sample = null;
 
    /** @var array<string, true> */
    private array $channels = [];
@@ -31,14 +27,12 @@ final class IssueGroup
       public readonly LogLevelEnum $level,
       public readonly ?string $exceptionClass,
       public readonly string $normalizedMessage,
-      private readonly int $sampleLimit = 2,
    ) {}
 
-   public function add(LogEntry $entry, string $bucketKey): void
+   public function add(LogEntry $entry): void
    {
       $this->count++;
       $this->channels[$entry->channel] = true;
-      $this->bucketCounts[$bucketKey] = ($this->bucketCounts[$bucketKey] ?? 0) + 1;
 
       if ($this->firstSeen === null || $entry->loggedAt->lessThan($this->firstSeen)) {
          $this->firstSeen = $entry->loggedAt->copy();
@@ -48,39 +42,8 @@ final class IssueGroup
          $this->lastSeen = $entry->loggedAt->copy();
       }
 
-      $this->collectSample($entry);
-   }
-
-   /**
-    * Keeps the longest distinct samples seen across every occurrence. A longer
-    * message carries more context — nested exceptions, SQL, the full driver
-    * complaint — which is exactly what the model needs to judge the cause. When
-    * the slots are full, the shortest held sample makes way for a longer one.
-    */
-   private function collectSample(LogEntry $entry): void
-   {
-      foreach ($this->samples as $existing) {
-         if ($existing->message === $entry->message) {
-            return;
-         }
-      }
-
-      if (count($this->samples) < $this->sampleLimit) {
-         $this->samples[] = $entry;
-
-         return;
-      }
-
-      $shortest = 0;
-
-      foreach ($this->samples as $index => $existing) {
-         if (mb_strlen($existing->message) < mb_strlen($this->samples[$shortest]->message)) {
-            $shortest = $index;
-         }
-      }
-
-      if (mb_strlen($entry->message) > mb_strlen($this->samples[$shortest]->message)) {
-         $this->samples[$shortest] = $entry;
+      if ($this->sample === null || mb_strlen($entry->message) > mb_strlen($this->sample->message)) {
+         $this->sample = $entry;
       }
    }
 
@@ -89,12 +52,9 @@ final class IssueGroup
       return $this->count;
    }
 
-   /**
-    * @return list<LogEntry>
-    */
-   public function samples(): array
+   public function sample(): ?LogEntry
    {
-      return $this->samples;
+      return $this->sample;
    }
 
    /**
@@ -113,22 +73,6 @@ final class IssueGroup
    public function lastSeen(): Carbon
    {
       return $this->lastSeen ?? Carbon::now();
-   }
-
-   public function countInBucket(string $bucketKey): int
-   {
-      return $this->bucketCounts[$bucketKey] ?? 0;
-   }
-
-   public function codePath(): ?string
-   {
-      foreach ($this->samples as $sample) {
-         if ($sample->appFrame !== null) {
-            return $sample->appFrame;
-         }
-      }
-
-      return null;
    }
 
    /**

@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace Aaix\LaravelErrorAudit\Data;
 
-use Aaix\LaravelErrorAudit\Enums\AnalysisOutcomeEnum;
-
 final class AuditedIssue
 {
    /**
-    * The outcome records why an issue does or does not carry an assessment, so
-    * the report can name the actual reason instead of guessing at one.
+    * @param  list<string>  $stackFrames
     */
    public function __construct(
       public readonly IssueGroup $group,
-      public readonly ?IssueAssessment $assessment,
-      public readonly AnalysisOutcomeEnum $outcome,
+      public readonly string $title,
+      public readonly ?string $message = null,
+      public readonly array $stackFrames = [],
    ) {}
+
+   public function isError(): bool
+   {
+      return $this->group->level->isError();
+   }
 }

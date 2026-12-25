@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
    title: 'Laravel Error Audit',
-   description: 'AI-assisted daily audit of your Laravel log files, delivered by email.',
+   description: 'Daily audit of your Laravel log files, delivered by email.',
    base: '/laravel-error-audit/',
    cleanUrls: true,
    lastUpdated: true,

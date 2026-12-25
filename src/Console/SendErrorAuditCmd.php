@@ -16,17 +16,16 @@ class SendErrorAuditCmd extends Command
       {--since= : Start of the analysed period, e.g. "24 hours" or an absolute date}
       {--until= : End of the analysed period, defaults to now}
       {--sync : Build the report in this process instead of dispatching a job}
-      {--dry-run : Build the report and print a summary without sending mail}
-      {--refresh : Re-analyse issues that already carry a cached assessment}';
+      {--dry-run : Build the report and print a summary without sending mail}';
 
-   protected $description = 'Generate the AI assisted error audit and mail it to the configured recipients';
+   protected $description = 'Generate the error audit and mail it to the configured recipients';
 
    public function handle(ErrorAuditService $service, ErrorAuditDispatcher $dispatcher): int
    {
       [$since, $until] = $this->resolvePeriod($service);
 
       if (! $this->option('sync') && ! $this->option('dry-run')) {
-         GenerateErrorAuditJob::dispatch($since, $until, (bool) $this->option('refresh'));
+         GenerateErrorAuditJob::dispatch($since, $until);
 
          $this->components->info('Error audit queued.');
 
@@ -35,7 +34,7 @@ class SendErrorAuditCmd extends Command
 
       $progress = new ConsoleProgress($this->output);
 
-      $report = $service->generate($since, $until, (bool) $this->option('refresh'), $progress);
+      $report = $service->generate($since, $until, $progress);
 
       $this->summarise($report);
 
@@ -91,20 +90,9 @@ class SendErrorAuditCmd extends Command
    {
       $this->newLine();
       $this->components->twoColumnDetail('<fg=gray>Period</>', $report->periodStart->toDateTimeString().' → '.$report->periodEnd->toDateTimeString());
-      $this->components->twoColumnDetail('<fg=gray>Status</>', $report->statusWord());
       $this->components->twoColumnDetail('<fg=gray>Errors</>', (string) $report->errorCount);
       $this->components->twoColumnDetail('<fg=gray>Warnings</>', (string) $report->warningCount);
       $this->components->twoColumnDetail('<fg=gray>Issue types</>', (string) $report->issueTypeCount());
-      $this->components->twoColumnDetail('<fg=gray>Analysed by AI</>', $report->analysedIssueCount.' of '.$report->issueTypeCount());
-
-      if ($report->analysisMaxInputTokens > 0) {
-         $this->components->twoColumnDetail(
-            '<fg=gray>Input tokens</>',
-            '~'.number_format($report->analysisInputTokens).' of '.number_format($report->analysisMaxInputTokens).' (estimated)',
-         );
-      }
-
-      $this->components->twoColumnDetail('<fg=gray>Analysis cost</>', number_format($report->analysisCostUsd, 4).' USD');
       $this->newLine();
    }
 }

@@ -20,6 +20,5 @@ final class LogEntry
       public readonly string $message,
       public readonly ?string $exceptionClass = null,
       public readonly array $stackFrames = [],
-      public readonly ?string $appFrame = null,
    ) {}
 }

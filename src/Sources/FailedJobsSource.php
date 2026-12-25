@@ -85,7 +85,7 @@ class FailedJobsSource
          return null;
       }
 
-      [$exceptionClass, $message, $stackFrames, $appFrame] = $this->parseException((string) ($row->exception ?? ''));
+      [$exceptionClass, $message, $stackFrames] = $this->parseException((string) ($row->exception ?? ''));
 
       $jobName = $this->jobName((string) ($row->payload ?? ''));
 
@@ -103,7 +103,6 @@ class FailedJobsSource
          message: $message,
          exceptionClass: $exceptionClass,
          stackFrames: $stackFrames,
-         appFrame: $appFrame,
       );
    }
 
@@ -111,14 +110,14 @@ class FailedJobsSource
     * The exception column holds PHP's string form of a Throwable:
     * "Class: message in /path/file.php:12" followed by "Stack trace:" lines.
     *
-    * @return array{0: ?string, 1: string, 2: list<string>, 3: ?string}
+    * @return array{0: ?string, 1: string, 2: list<string>}
     */
    private function parseException(string $text): array
    {
       $text = trim($text);
 
       if ($text === '') {
-         return [null, '', [], null];
+         return [null, '', []];
       }
 
       $head = $text;
@@ -136,32 +135,23 @@ class FailedJobsSource
          $message = trim($matches['message']);
       }
 
-      $message = (string) preg_replace('/\s+in\s+\/\S+(?::\d+)?$/', '', $message);
+      $stackFrames = preg_match('/\s+in\s+(?<file>\/\S+):(?<line>\d+)$/', $message, $matches) === 1
+         ? [$this->frames->location($matches['file'], $matches['line'])]
+         : [];
 
-      $maxFrames = $this->errorAudit->value('ai.max_stack_frames');
-      $maxFrames = $maxFrames === null ? null : (int) $maxFrames;
-      $stackFrames = [];
-      $appFrame = null;
+      $message = (string) preg_replace('/\s+in\s+\/\S+(?::\d+)?$/', '', $message);
 
       if ($traceStart !== false) {
          foreach (explode("\n", substr($text, $traceStart)) as $line) {
             $frame = $this->frames->normalise($line);
 
-            if ($frame === null) {
-               continue;
-            }
-
-            if ($maxFrames === null || count($stackFrames) < $maxFrames) {
+            if ($frame !== null) {
                $stackFrames[] = $frame;
-            }
-
-            if ($appFrame === null && $this->frames->isApplicationFrame($frame)) {
-               $appFrame = $frame;
             }
          }
       }
 
-      return [$exceptionClass, $message, $stackFrames, $appFrame];
+      return [$exceptionClass, $message, $stackFrames];
    }
 
    private function jobName(string $payload): ?string

@@ -14,33 +14,12 @@ php artisan vendor:publish --tag=error-audit-config
 
 ## Configure
 
-Two things are required.
-
-**1. Recipients** — where the report goes, in this package's config file:
+One thing is required: where the report goes.
 
 ```php
 // config/error-audit.php
 'recipients' => ['you@example.com'],
 ```
-
-**2. A provider key** — the analysis runs on
-[`laravel/ai`](https://github.com/laravel/ai); set up a provider key there (for
-the default, a Gemini key).
-
-With both in place the package works out of the box on `gemini-3.5-flash-lite`;
-change provider or model in [Configuration](/configuration).
-
-## Look before you leap
-
-Log lines and your source files are about to go to a third party. See exactly
-what — this makes **no** API call:
-
-```bash
-php artisan error-audit:preview
-```
-
-It prints the redacted payload for the most frequent issues. What leaves and how
-it is masked: [Privacy](/privacy).
 
 ## Send the first report
 

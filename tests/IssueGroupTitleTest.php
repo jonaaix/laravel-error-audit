@@ -18,7 +18,7 @@ function group(?string $exceptionClass, string $normalizedMessage, LogLevelEnum 
       environment: 'production',
       message: $normalizedMessage,
       exceptionClass: $exceptionClass,
-   ), '2026-07-23 08');
+   ));
 
    return $group;
 }

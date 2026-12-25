@@ -14,39 +14,39 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 
 it('prefers a runtime resolver over the config file', function (): void {
-   config()->set('error-audit.ai.model', 'from-config');
+   config()->set('error-audit.period', '12 hours');
 
-   ErrorAuditFacade::modelUsing(fn (): string => 'from-settings-table');
+   ErrorAuditFacade::periodUsing(fn (): string => '48 hours');
 
-   expect(app(ErrorAudit::class)->value('ai.model'))->toBe('from-settings-table');
+   expect(app(ErrorAudit::class)->value('period'))->toBe('48 hours');
 });
 
 it('falls back to config when a resolver returns null', function (): void {
-   config()->set('error-audit.ai.model', 'from-config');
+   config()->set('error-audit.period', '12 hours');
 
-   ErrorAuditFacade::modelUsing(fn () => null);
+   ErrorAuditFacade::periodUsing(fn () => null);
 
-   expect(app(ErrorAudit::class)->value('ai.model'))->toBe('from-config');
+   expect(app(ErrorAudit::class)->value('period'))->toBe('12 hours');
 });
 
 it('resolves any configuration key by name', function (): void {
-   ErrorAuditFacade::resolveUsing('ai.max_issues_per_run', fn (): int => 3);
+   ErrorAuditFacade::resolveUsing('queue.timeout', fn (): int => 3);
 
-   expect(app(ErrorAudit::class)->value('ai.max_issues_per_run'))->toBe(3);
+   expect(app(ErrorAudit::class)->value('queue.timeout'))->toBe(3);
 });
 
 it('is asked again on every read, so a changed setting takes effect at once', function (): void {
    $current = 'first';
 
-   ErrorAuditFacade::modelUsing(function () use (&$current): string {
+   ErrorAuditFacade::periodUsing(function () use (&$current): string {
       return $current;
    });
 
-   expect(app(ErrorAudit::class)->value('ai.model'))->toBe('first');
+   expect(app(ErrorAudit::class)->value('period'))->toBe('first');
 
    $current = 'second';
 
-   expect(app(ErrorAudit::class)->value('ai.model'))->toBe('second');
+   expect(app(ErrorAudit::class)->value('period'))->toBe('second');
 });
 
 it('takes recipients from a resolver', function (): void {
@@ -82,18 +82,18 @@ it('adds redaction patterns at runtime', function (): void {
    expect($redacted->text)->toBe('order for {customer} failed');
 });
 
-it('drops filtered issues before they cost anything', function (): void {
+it('drops filtered issues from the report', function (): void {
    ErrorAuditFacade::filterIssues(
       fn (IssueGroup $group): bool => $group->exceptionClass !== 'NotFoundHttpException'
    );
 
-   $result = app(Aaix\LaravelErrorAudit\Analysis\IssueAnalyzer::class)->analyse([
+   $groups = app(ErrorAudit::class)->applyIssueFilters([
       ErrorAuditReportFactory::group('keep', 'RedisException', 2),
       ErrorAuditReportFactory::group('drop', 'NotFoundHttpException', 900),
-   ], 'the last 24 hours');
+   ]);
 
-   expect($result->issues)->toHaveCount(1)
-      ->and($result->issues[0]->group->exceptionClass)->toBe('RedisException');
+   expect($groups)->toHaveCount(1)
+      ->and($groups[0]->exceptionClass)->toBe('RedisException');
 });
 
 it('delivers the report as a notification', function (): void {
@@ -134,7 +134,7 @@ it('hands a custom channel the full report as data', function (): void {
 
    expect($payload['application'])->toBe('Acme IMS')
       ->and($payload['errors'])->toBe(526)
-      ->and($payload['issues'][0])->toHaveKeys(['type', 'title', 'count', 'urgency', 'suggested_action']);
+      ->and($payload['issues'][0])->toHaveKeys(['title', 'level', 'count', 'message', 'stack_frames', 'channels']);
 });
 
 it('lets the application adjust the mail before it goes out', function (): void {
@@ -199,10 +199,6 @@ function emptyAuditReport(): \Aaix\LaravelErrorAudit\Data\AuditReport
       channels: [],
       errorCount: 0,
       warningCount: 0,
-      analysedIssueCount: 0,
-      analysisCostUsd: 0.0,
-      analysisModel: null,
-      discardedEntryCount: 0,
    );
 }
 
