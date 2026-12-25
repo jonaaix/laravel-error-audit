@@ -2,7 +2,7 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
-## [2.0.1] - Unreleased
+## [2.0.1] - 2026-12-25
 
 ### Fixed
 
