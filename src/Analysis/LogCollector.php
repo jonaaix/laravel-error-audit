@@ -29,9 +29,10 @@ class LogCollector
       Carbon $since,
       Carbon $until,
       LogLevelEnum $minimumLevel,
+      string $timezone,
    ): CollectedLogs {
       $hourly = $since->diffInHours($until) <= self::HOURLY_THRESHOLD_HOURS;
-      $timeline = $this->buildTimeline($since, $until, $hourly);
+      $timeline = $this->buildTimeline($since->copy()->setTimezone($timezone), $until, $hourly);
 
       /** @var array<string, IssueGroup> $groups */
       $groups = [];
@@ -45,12 +46,15 @@ class LogCollector
          }
 
          foreach ($this->parser->parse($file, $since, $until, $minimumLevel) as $entry) {
+            $entry->loggedAt->setTimezone($timezone);
             $this->ingest($entry, $hourly, $groups, $timeline, $channels, $errorCount, $warningCount);
          }
       }
 
+      // The query compares against the stored times, so its bounds stay in the application's timezone.
       foreach ($this->failedJobs->entries($since, $until) as $entry) {
          if ($entry->level->isAtLeast($minimumLevel)) {
+            $entry->loggedAt->setTimezone($timezone);
             $this->ingest($entry, $hourly, $groups, $timeline, $channels, $errorCount, $warningCount);
          }
       }
@@ -142,6 +146,7 @@ class LogCollector
 
    private function bucketKey(Carbon $moment, bool $hourly): string
    {
-      return $hourly ? $moment->format('Y-m-d H') : $moment->format('Y-m-d');
+      // The offset tells the two hours apart that share a name when summer time ends.
+      return $hourly ? $moment->format('Y-m-d H P') : $moment->format('Y-m-d');
    }
 }

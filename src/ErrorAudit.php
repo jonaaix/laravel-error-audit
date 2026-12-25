@@ -209,6 +209,11 @@ class ErrorAudit
          : (LogLevelEnum::tryFromLabel((string) $level) ?? LogLevelEnum::Warning);
    }
 
+   public function timezone(): string
+   {
+      return (string) ($this->value('timezone') ?: $this->config->get('app.timezone', 'UTC'));
+   }
+
    /**
     * @param  list<\Aaix\LaravelErrorAudit\Data\IssueGroup>  $groups
     * @return list<\Aaix\LaravelErrorAudit\Data\IssueGroup>

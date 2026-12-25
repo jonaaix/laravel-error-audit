@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Aaix\LaravelErrorAudit\Http;
 
 use Aaix\LaravelErrorAudit\Data\AuditReport;
+use Aaix\LaravelErrorAudit\ErrorAudit;
 use Aaix\LaravelErrorAudit\Mail\ErrorAuditMail;
 use Aaix\LaravelErrorAudit\Services\ErrorAuditService;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
@@ -15,7 +16,10 @@ class PreviewErrorAuditController
 {
    private const CACHE_PREFIX = 'error-audit:preview:v2:';
 
-   public function __construct(private readonly CacheRepository $cache) {}
+   public function __construct(
+      private readonly CacheRepository $cache,
+      private readonly ErrorAudit $errorAudit,
+   ) {}
 
    /**
     * Render the report in the browser exactly as it would be mailed.
@@ -36,7 +40,7 @@ class PreviewErrorAuditController
          ? $until->copy()->sub($interval)
          : $until->copy()->sub($service->period());
 
-      $key = self::CACHE_PREFIX.md5($since->toIso8601String().$until->toIso8601String());
+      $key = self::CACHE_PREFIX.md5($since->toIso8601String().$until->toIso8601String().$this->errorAudit->timezone());
 
       if ($request->boolean('fresh')) {
          $this->cache->forget($key);
