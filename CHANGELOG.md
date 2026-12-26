@@ -2,6 +2,14 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
+## [2.1.1] - 2026-12-26
+
+### Fixed
+
+- The subject has its 1.x format again, such as
+  `Audit 23.07. — 53 ERRORS · 82 WARNINGS — Acme IMS`. Version 2.0.0 had changed
+  it, so reports no longer lined up in the inbox and mail rules could miss them.
+
 ## [2.1.0] - 2026-12-26
 
 ### Added
