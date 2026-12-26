@@ -17,10 +17,6 @@ use Illuminate\Support\Carbon;
 
 class ErrorAuditService
 {
-   private const ERROR_COLOUR = '#e7000b';
-
-   private const WARNING_COLOUR = '#e17100';
-
    public function __construct(
       private readonly LogCollector $collector,
       private readonly IssueRedactor $issueRedactor,
@@ -42,13 +38,13 @@ class ErrorAuditService
       $collected = $this->collector->collect($since, $until, $this->errorAudit->minimumLevel(), $timezone);
       $progress->detail($this->describe($collected));
 
-      $progress->phase('Rendering the timeline charts');
-      $labels = array_map(fn (TimelineBucket $bucket): string => $bucket->label, $collected->timeline);
-      $errors = array_map(fn (TimelineBucket $bucket): int => $bucket->errors, $collected->timeline);
-      $warnings = array_map(fn (TimelineBucket $bucket): int => $bucket->warnings, $collected->timeline);
-      $errorChartPng = $this->chartRenderer->render($labels, $errors, self::ERROR_COLOUR);
-      $warningChartPng = $this->chartRenderer->render($labels, $warnings, self::WARNING_COLOUR);
-      $progress->detail(($errorChartPng ?? $warningChartPng) !== null ? 'rendered with GD' : 'skipped — nothing to draw, or ext-gd not available');
+      $progress->phase('Rendering the timeline chart');
+      $chartPng = $this->chartRenderer->render(
+         array_map(fn (TimelineBucket $bucket): string => $bucket->label, $collected->timeline),
+         $collected->errorSeries(),
+         $collected->warningSeries(),
+      );
+      $progress->detail($chartPng !== null ? 'rendered with GD' : 'skipped — nothing to draw, or ext-gd not available');
 
       return new AuditReport(
          applicationName: (string) config('app.name', 'Laravel'),
@@ -62,8 +58,7 @@ class ErrorAuditService
          channels: $collected->channels,
          errorCount: $collected->errorCount,
          warningCount: $collected->warningCount,
-         errorChartPng: $errorChartPng,
-         warningChartPng: $warningChartPng,
+         chartPng: $chartPng,
       );
    }
 

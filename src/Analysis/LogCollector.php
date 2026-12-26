@@ -91,14 +91,6 @@ class LogCollector
          $warningCount++;
       }
 
-      if (isset($timeline[$bucketKey])) {
-         if ($entry->level->isError()) {
-            $timeline[$bucketKey]->errors++;
-         } else {
-            $timeline[$bucketKey]->warnings++;
-         }
-      }
-
       $fingerprint = $this->fingerprinter->fingerprint($entry);
 
       $groups[$fingerprint] ??= new IssueGroup(
@@ -109,6 +101,10 @@ class LogCollector
       );
 
       $groups[$fingerprint]->add($entry);
+
+      if (isset($timeline[$bucketKey])) {
+         $timeline[$bucketKey]->add($groups[$fingerprint]);
+      }
    }
 
    /**

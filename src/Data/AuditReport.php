@@ -22,8 +22,7 @@ final class AuditReport
       public readonly array $channels,
       public readonly int $errorCount,
       public readonly int $warningCount,
-      public readonly ?string $errorChartPng = null,
-      public readonly ?string $warningChartPng = null,
+      public readonly ?string $chartPng = null,
    ) {}
 
    public function errorTypeCount(): int
@@ -57,20 +56,9 @@ final class AuditReport
       return array_slice($this->issues, $limit);
    }
 
-   public function errorPeak(): int
+   public function periodDays(): int
    {
-      return max([0, ...array_map(fn (TimelineBucket $bucket): int => $bucket->errors, $this->timeline)]);
-   }
-
-   public function warningPeak(): int
-   {
-      return max([0, ...array_map(fn (TimelineBucket $bucket): int => $bucket->warnings, $this->timeline)]);
-   }
-
-   public function isHourly(): bool
-   {
-      return count($this->timeline) < 2
-         || $this->timeline[0]->startsAt->diffInHours($this->timeline[1]->startsAt) <= 1;
+      return max(1, (int) round($this->periodStart->diffInHours($this->periodEnd) / 24));
    }
 
    public function isEmpty(): bool

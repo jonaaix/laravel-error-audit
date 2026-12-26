@@ -50,7 +50,7 @@ ErrorAudit::sending(function ($mail, $report) {
 
 ## Filtering issues
 
-Leave issues out of the report. The totals and the charts still count them:
+Leave issues out of the report. The totals and the chart still count them:
 
 ```php
 ErrorAudit::filterIssues(

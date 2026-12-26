@@ -10,16 +10,16 @@ use Aaix\LaravelErrorAudit\Data\AuditReport;
 use Aaix\LaravelErrorAudit\Sources\FailedJobsSource;
 use CapeUi\Laravel\Mail\Badge;
 use CapeUi\Laravel\Mail\Block;
-use CapeUi\Laravel\Mail\Card;
 use CapeUi\Laravel\Mail\CodeBlock;
-use CapeUi\Laravel\Mail\Columns;
 use CapeUi\Laravel\Mail\CompactList;
 use CapeUi\Laravel\Mail\Document;
 use CapeUi\Laravel\Mail\Header;
-use CapeUi\Laravel\Mail\Heading;
 use CapeUi\Laravel\Mail\Image;
+use CapeUi\Laravel\Mail\ListEntry;
+use CapeUi\Laravel\Mail\ListGroup;
 use CapeUi\Laravel\Mail\ListRow;
-use CapeUi\Laravel\Mail\StatTile;
+use CapeUi\Laravel\Mail\StatList;
+use CapeUi\Laravel\Mail\StatRow;
 use CapeUi\Laravel\Mail\Text;
 use CapeUi\Laravel\Mail\Variant;
 use Illuminate\Support\Arr;
@@ -34,8 +34,7 @@ final class ReportDocument
    public function __construct(
       private readonly AuditReport $report,
       private readonly int $detailedIssues,
-      private readonly ?string $errorChartSource,
-      private readonly ?string $warningChartSource,
+      private readonly ?string $chartSource,
    ) {}
 
    public function toHtml(): string
@@ -43,12 +42,28 @@ final class ReportDocument
       return (new Document(
          title: __('Error Audit').' · '.$this->report->applicationName,
          content: [
-            new Header($this->report->applicationName, $this->period()),
+            $this->header(),
             ...($this->report->isEmpty() ? $this->allClear() : $this->issues()),
          ],
          preheader: $this->preheader(),
          footer: $this->footer(),
+         compact: true,
       ))->toHtml();
+   }
+
+   private function header(): Header
+   {
+      $days = $this->report->periodDays();
+      $format = fn (Carbon $moment): string => $moment->format('d.m.Y H:i');
+
+      return new Header(
+         implode(' – ', [
+            __('Laravel Error Audit'),
+            $this->report->periodEnd->format('d.m.Y'),
+            str_replace(' ', "\u{A0}", trans_choice('{1}:count day|[2,*]:count days', $days, ['count' => $days])),
+         ]),
+         $this->report->applicationName.' · '.$format($this->report->periodStart).' – '.$format($this->report->periodEnd),
+      );
    }
 
    /**
@@ -60,108 +75,122 @@ final class ReportDocument
    }
 
    /**
-    * @return list<Block>
+    * @return list<Block|null>
     */
    private function issues(): array
    {
-      [$errors, $warnings] = $this->bySeverity($this->report->detailedIssues($this->detailedIssues));
       $remaining = $this->report->remainingIssues($this->detailedIssues);
-      [$furtherErrors, $furtherWarnings] = $this->bySeverity(array_slice($remaining, 0, self::LISTED_ISSUES));
+      [$errors, $warnings] = $this->bySeverity(array_slice($remaining, 0, self::LISTED_ISSUES));
       $unlisted = count($remaining) - self::LISTED_ISSUES;
 
       return [
-         new Columns($this->errorTile(), $this->warningTile()),
-         ...$this->cards(__('Errors'), $errors),
-         ...$this->cards(__('Warnings'), $warnings),
-         ...$this->list(__('Further errors'), $furtherErrors),
-         ...$this->list(__('Further warnings'), $furtherWarnings),
-         ...($unlisted > 0 ? [new Text(__('and :count more', ['count' => number_format($unlisted)]))] : []),
+         new StatList([
+            $this->statRow(__('ERRORS'), $this->report->errorCount, $this->report->errorTypeCount(), Variant::Danger),
+            $this->statRow(__('WARNINGS'), $this->report->warningCount, $this->report->warningTypeCount(), Variant::Warning),
+         ]),
+         $this->chart(),
+         ...$this->channelGroups(),
+         $this->furtherIssues(__('FURTHER ERRORS'), $errors),
+         $this->furtherIssues(__('FURTHER WARNINGS'), $warnings),
+         $unlisted > 0 ? new Text(__('and :count more', ['count' => number_format($unlisted)])) : null,
       ];
    }
 
-   private function errorTile(): StatTile
+   private function statRow(string $label, int $count, int $types, Variant $variant): StatRow
    {
-      return $this->tile(
-         __('Errors'),
-         $this->report->errorCount,
-         $this->report->errorTypeCount(),
-         $this->report->errorPeak(),
-         Variant::Danger,
-         $this->chart($this->errorChartSource, __('Errors over time')),
-      );
-   }
-
-   private function warningTile(): StatTile
-   {
-      return $this->tile(
-         __('Warnings'),
-         $this->report->warningCount,
-         $this->report->warningTypeCount(),
-         $this->report->warningPeak(),
-         Variant::Warning,
-         $this->chart($this->warningChartSource, __('Warnings over time')),
-      );
-   }
-
-   private function tile(string $label, int $count, int $types, int $peak, Variant $variant, ?Image $chart): StatTile
-   {
-      if ($count === 0) {
-         return new StatTile(0, $label);
-      }
-
-      $replace = ['types' => number_format($types), 'peak' => number_format($peak)];
-
-      return new StatTile(
+      return new StatRow(
          number_format($count),
          $label,
-         $this->report->isHourly()
-            ? __(':types different, up to :peak per hour', $replace)
-            : __(':types different, up to :peak per day', $replace),
-         $variant,
-         $chart,
+         $types === 0 ? null : trans_choice('{1}:count type|[2,*]:count types', $types, ['count' => number_format($types)]),
+         $count === 0 ? Variant::Neutral : $variant,
       );
    }
 
-   private function chart(?string $source, string $description): ?Image
+   private function chart(): ?Image
    {
-      return $source === null ? null : new Image($source, $description, ChartRenderer::WIDTH);
+      return $this->chartSource === null
+         ? null
+         : new Image($this->chartSource, __('Errors and warnings over time'), ChartRenderer::WIDTH);
+   }
+
+   /**
+    * @return list<ListGroup>
+    */
+   private function channelGroups(): array
+   {
+      $issuesByChannel = $this->issuesByChannel();
+
+      if (count($issuesByChannel) === 1) {
+         $channel = (string) array_key_first($issuesByChannel);
+
+         return [$this->group(__('ISSUES'), $this->channelName($channel), $issuesByChannel[$channel])];
+      }
+
+      return array_map(
+         fn (string|int $channel, array $issues): ListGroup => $channel === FailedJobsSource::CHANNEL
+            ? $this->group(__('QUEUE'), __('failed jobs'), $issues)
+            : $this->group(mb_strtoupper((string) $channel), __('log channel'), $issues),
+         array_keys($issuesByChannel),
+         $issuesByChannel,
+      );
+   }
+
+   /**
+    * An issue logged on several channels appears once, under the first of them.
+    *
+    * @return array<array-key, list<AuditedIssue>>
+    */
+   private function issuesByChannel(): array
+   {
+      $groups = [];
+
+      foreach ($this->report->detailedIssues($this->detailedIssues) as $issue) {
+         $groups[$issue->group->channels()[0]][] = $issue;
+      }
+
+      $failedJobs = Arr::pull($groups, FailedJobsSource::CHANNEL);
+
+      return $failedJobs === null ? $groups : [...$groups, FailedJobsSource::CHANNEL => $failedJobs];
    }
 
    /**
     * @param  list<AuditedIssue>  $issues
-    * @return list<Block>
     */
-   private function cards(string $heading, array $issues): array
+   private function group(string $title, string $detail, array $issues): ListGroup
    {
-      return $issues === [] ? [] : [new Heading($heading), ...array_map($this->card(...), $issues)];
+      return new ListGroup($title, array_map($this->entry(...), $issues), $detail, $this->issueCount($issues));
    }
 
-   private function card(AuditedIssue $issue): Card
+   private function entry(AuditedIssue $issue): ListEntry
    {
-      return new Card(
+      return new ListEntry(
          title: $issue->title,
-         badge: new Badge($this->occurrences($issue), $issue->isError() ? Variant::Danger : Variant::Warning),
+         badge: new Badge($issue->group->level->label(), $issue->isError() ? Variant::Danger : Variant::Warning),
+         detail: $this->seen($issue),
+         count: $this->occurrences($issue),
          content: [$issue->message, new CodeBlock(array_map($this->location(...), $issue->stackFrames))],
-         footer: $this->channels($issue).' · '.$this->seen($issue),
       );
    }
 
    /**
     * @param  list<AuditedIssue>  $issues
-    * @return list<Block>
     */
-   private function list(string $title, array $issues): array
+   private function furtherIssues(string $title, array $issues): ?ListGroup
    {
       if ($issues === []) {
-         return [];
+         return null;
       }
 
       $rows = array_map(
-         fn (AuditedIssue $issue): ListRow => new ListRow(number_format($issue->group->count()), $issue->title, $this->channels($issue)),
+         fn (AuditedIssue $issue): ListRow => new ListRow(
+            $this->occurrences($issue),
+            $issue->title,
+            implode(', ', array_map($this->channelName(...), $issue->group->channels())),
+         ),
          $issues,
       );
 
-      return [new Card($title, content: [new CompactList($rows)])];
+      return new ListGroup($title, [new CompactList($rows)], note: $this->issueCount($issues));
    }
 
    /**
@@ -175,11 +204,17 @@ final class ReportDocument
       return [array_values($errors), array_values($warnings)];
    }
 
+   /**
+    * @param  list<AuditedIssue>  $issues
+    */
+   private function issueCount(array $issues): string
+   {
+      return trans_choice('{1}:count issue|[2,*]:count issues', count($issues), ['count' => count($issues)]);
+   }
+
    private function occurrences(AuditedIssue $issue): string
    {
-      $count = $issue->group->count();
-
-      return trans_choice('{1}once|[2,*]:count times', $count, ['count' => number_format($count)]);
+      return '×'.number_format($issue->group->count());
    }
 
    private function location(string $frame): string
@@ -187,31 +222,21 @@ final class ReportDocument
       return str_starts_with($frame, '[internal]') ? $frame : explode(' ', $frame)[0];
    }
 
-   private function channels(AuditedIssue $issue): string
+   private function channelName(string $channel): string
    {
-      return implode(', ', array_map(
-         fn (string $channel): string => $channel === FailedJobsSource::CHANNEL ? __('Failed job') : $channel,
-         $issue->group->channels(),
-      ));
+      return $channel === FailedJobsSource::CHANNEL ? __('failed jobs') : $channel;
    }
 
    private function seen(AuditedIssue $issue): string
    {
-      $format = $this->report->isHourly() ? 'H:i' : 'd M, H:i';
-      $first = $issue->group->firstSeen()->format($format);
-      $last = $issue->group->lastSeen()->format($format);
-
-      return $first === $last ? $first : $first.' – '.$last;
-   }
-
-   private function period(): string
-   {
-      $format = fn (Carbon $moment): string => $moment->format('d M Y, H:i');
-
-      return __(':start to :end', [
-         'start' => $format($this->report->periodStart),
-         'end' => $format($this->report->periodEnd),
+      $lastSeen = __('last seen :time', [
+         'time' => $issue->group->lastSeen()->format($this->report->periodDays() === 1 ? 'H:i' : 'd.m. H:i'),
       ]);
+      $otherChannels = array_map($this->channelName(...), array_slice($issue->group->channels(), 1));
+
+      return $otherChannels === []
+         ? $lastSeen
+         : __('also in :channels', ['channels' => implode(', ', $otherChannels)]).' · '.$lastSeen;
    }
 
    private function preheader(): string
@@ -228,11 +253,8 @@ final class ReportDocument
          return null;
       }
 
-      $sources = array_map(
-         fn (string $channel): string => $channel === FailedJobsSource::CHANNEL ? __('failed jobs') : $channel,
-         $this->report->channels,
-      );
-
-      return __('Read from :sources. Secrets are masked.', ['sources' => Arr::join($sources, ', ', ' '.__('and').' ')]);
+      return __('Read from :sources. Secrets are masked.', [
+         'sources' => Arr::join(array_map($this->channelName(...), $this->report->channels), ', ', ' '.__('and').' '),
+      ]);
    }
 }

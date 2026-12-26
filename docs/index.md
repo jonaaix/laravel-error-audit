@@ -31,13 +31,14 @@ composer require aaix/laravel-error-audit
 different ones. The subject line carries both, so you know the answer from the
 lock screen.
 
-**A chart for each.** A spike at 03:00 tells a different story than an even
-spread or a wall starting at 14:20. Both are rendered to an image, so they show
-in every mail client.
+**One chart for both.** A spike at 03:00 tells a different story than an even
+spread or a wall starting at 14:20. The shades in a bar tell
+different issues apart. The chart is rendered to an image, so it shows in every
+mail client.
 
-**One card per issue.** Errors before warnings, the most frequent first: how
-often it happened and when, the error message, and the first lines of your own
-code in the stack trace.
+**The issues right below.** Grouped by log channel, errors before warnings, the
+most frequent first: how often it happened and when last, the error message, and
+the first lines of your own code in the stack trace.
 
 ## What it costs
 

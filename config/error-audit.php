@@ -145,7 +145,7 @@ return [
    |
    | Mail clients run no JavaScript, so errors and warnings over time are drawn
    | straight to a PNG with ext-gd before the report is sent. If GD is
-   | unavailable the report simply goes out without charts rather than failing.
+   | unavailable the report simply goes out without a chart rather than failing.
    | Name a TrueType font here to replace the bundled one.
    |
    */
