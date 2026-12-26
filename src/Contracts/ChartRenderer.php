@@ -6,15 +6,16 @@ namespace Aaix\LaravelErrorAudit\Contracts;
 
 interface ChartRenderer
 {
-   public const WIDTH = 252;
+   public const WIDTH = 560;
 
    /**
-    * Render one bar per value as a PNG shown at WIDTH, or return null when this
-    * environment cannot produce one. A missing chart degrades the report; it
-    * never breaks it.
+    * Render errors and warnings over time as one PNG shown at WIDTH, or return
+    * null when this environment cannot produce one. A missing chart degrades the
+    * report; it never breaks it.
     *
-    * @param  list<string>  $labels
-    * @param  list<int>  $values
+    * @param  list<string>  $labels  One per time bucket.
+    * @param  list<list<int>>  $errors  One series per stacked segment, each with one count per bucket.
+    * @param  list<list<int>>  $warnings
     */
-   public function render(array $labels, array $values, string $colour): ?string;
+   public function render(array $labels, array $errors, array $warnings): ?string;
 }

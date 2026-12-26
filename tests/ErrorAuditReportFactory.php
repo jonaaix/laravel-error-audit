@@ -51,7 +51,7 @@ class ErrorAuditReportFactory
       );
    }
 
-   public static function report(?string $errorChartPng = null, ?string $warningChartPng = null): AuditReport
+   public static function report(?string $chartPng = null): AuditReport
    {
       $definitions = [
          ['a1', 'Illuminate\Database\QueryException', 412, LogLevelEnum::Error],
@@ -75,8 +75,7 @@ class ErrorAuditReportFactory
          channels: ['daily', 'queue'],
          errorCount: 526,
          warningCount: 1444,
-         errorChartPng: $errorChartPng,
-         warningChartPng: $warningChartPng,
+         chartPng: $chartPng,
       );
    }
 

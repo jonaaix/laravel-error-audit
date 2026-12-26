@@ -54,7 +54,7 @@ it('shows every time in the configured timezone', function (): void {
 
    expect($report->errorCount)->toBe(1)
       ->and($mail->envelope()->subject)->toStartWith('Audit 23.07. — ')
-      ->and($mail->render())->toContain('22 Jul 2026, 01:00 to 23 Jul 2026, 01:00')->toContain('daily · 00:30')
+      ->and($mail->render())->toContain('22.07.2026 01:00 – 23.07.2026 01:00')->toContain('last seen 00:30')
       ->and($text)->toContain('22 Jul 2026, 01:00 – 23 Jul 2026, 01:00')
       ->and(errorsPerBucket($report))->toBe(['23.07. 00:00 +02:00' => 1])
       ->and($report->timeline[0]->label)->toBe('01');
@@ -65,14 +65,14 @@ it('keeps the timezone of the application when none is configured', function (?s
 
    $report = reportOn($this->log, ['2026-07-22 22:30:00'], '2026-07-21 23:00:00', '2026-07-22 23:00:00');
 
-   expect((new ErrorAuditMail($report))->render())->toContain('21 Jul 2026, 23:00 to 22 Jul 2026, 23:00')->toContain('daily · 22:30')
+   expect((new ErrorAuditMail($report))->render())->toContain('21.07.2026 23:00 – 22.07.2026 23:00')->toContain('last seen 22:30')
       ->and(errorsPerBucket($report))->toBe(['22.07. 22:00 +00:00' => 1]);
 })->with([null, '']);
 
 it('uses winter time in winter', function (): void {
    $report = reportOn($this->log, ['2026-12-22 05:30:00'], '2026-12-21 06:00:00', '2026-12-22 06:00:00');
 
-   expect((new ErrorAuditMail($report))->render())->toContain('22 Dec 2026, 07:00')->toContain('daily · 06:30')
+   expect((new ErrorAuditMail($report))->render())->toContain('22.12.2026 07:00')->toContain('last seen 06:30')
       ->and(errorsPerBucket($report))->toBe(['22.12. 06:00 +01:00' => 1]);
 });
 
@@ -80,7 +80,7 @@ it('keeps the two hours apart that share a name when summer time ends', function
    $report = reportOn($this->log, ['2026-10-25 00:30:00', '2026-10-25 01:30:00', '2026-10-25 01:40:00'], $since, '2026-10-25 06:00:00');
 
    expect($report->timeline)->toHaveCount($buckets)
-      ->and($report->errorPeak())->toBe(2)
+      ->and(max(errorsPerBucket($report)))->toBe(2)
       ->and(array_sum(errorsPerBucket($report)))->toBe($report->errorCount);
 })->with([
    'a whole day' => ['2026-10-24 06:00:00', 25],

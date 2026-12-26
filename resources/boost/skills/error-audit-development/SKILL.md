@@ -102,7 +102,7 @@ ErrorAudit::sending(function ($mail, $report) {
 
 ### Filtering issues
 
-`filterIssues` leaves issue groups out of the report; the totals and charts still count them. Return `false` to discard.
+`filterIssues` leaves issue groups out of the report; the totals and the chart still count them. Return `false` to discard.
 
 ```php
 use Aaix\LaravelErrorAudit\Data\IssueGroup;
@@ -119,7 +119,7 @@ Useful `IssueGroup` members: `fingerprint`, `level`, `exceptionClass`, `normaliz
 - Each issue shows its masked error message and up to three application frames of its stack trace, led by the line that threw.
 - `redaction.context_level` controls what is shown: `class_only` (exception class + counts), `message_only` (+ masked message), `full` (+ stack frames, default).
 - Extra project-specific patterns: `redaction.extra_patterns` in config (pattern => replacement) or at runtime via `ErrorAudit::redactUsing()`.
-- `detailed_issues` (default `20`) limits how many issues get a card; the rest follow as one line each, so Gmail does not cut the mail off.
+- `detailed_issues` (default `20`) limits how many issues are shown with message and stack trace; the rest follow as one line each, so Gmail does not cut the mail off.
 - `minimum_level` (default `warning`) gates what is reported at all; raise to `error` on noisy apps.
 
 ## Preview route (local layout tuning)
