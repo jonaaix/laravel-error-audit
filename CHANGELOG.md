@@ -2,6 +2,20 @@
 
 All notable changes to `aaix/laravel-error-audit` are documented here.
 
+## [2.2.0] - 2026-12-26
+
+### Changed
+
+- The mail is compact again and laid out like 1.x: one slim row each for errors
+  and warnings, one full-width chart for both, and the issues right below on the
+  same surface, grouped by log channel. The subject, the configuration and what
+  an issue shows, its masked message and first stack lines, stay as they are.
+- The chart's axes count in whole, distinct steps, and the shades in a bar tell
+  different issues apart. A level nothing was logged on has no axis and only a slim row.
+- `ChartRenderer::render()` draws errors and warnings into one picture, and
+  `AuditReport` carries it as `chartPng` instead of `errorChartPng` and
+  `warningChartPng`. This only affects a renderer of your own.
+
 ## [2.1.1] - 2026-12-26
 
 ### Fixed

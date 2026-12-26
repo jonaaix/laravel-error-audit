@@ -17,9 +17,7 @@ class ErrorAuditMail extends Mailable
 {
    use Queueable, SerializesModels;
 
-   private const ERROR_CHART = 'errors.png';
-
-   private const WARNING_CHART = 'warnings.png';
+   private const CHART = 'chart.png';
 
    public function __construct(public readonly AuditReport $report) {}
 
@@ -27,7 +25,7 @@ class ErrorAuditMail extends Mailable
    {
       return new Envelope(
          subject: $this->statusSubject(),
-         using: $this->embedCharts(...),
+         using: $this->embedChart(...),
       );
    }
 
@@ -42,9 +40,7 @@ class ErrorAuditMail extends Mailable
             'detailedIssues' => $this->report->detailedIssues($detailedIssues),
             'remainingIssues' => $this->report->remainingIssues($detailedIssues),
          ],
-         htmlString: $this->document(
-            fn (string $png, string $name): string => 'cid:'.$name,
-         ),
+         htmlString: $this->document('cid:'.self::CHART),
       );
    }
 
@@ -54,36 +50,22 @@ class ErrorAuditMail extends Mailable
     */
    public function render(): string
    {
-      return $this->document(
-         fn (string $png): string => 'data:image/png;base64,'.base64_encode($png),
-      );
+      return $this->document('data:image/png;base64,'.base64_encode((string) $this->report->chartPng));
    }
 
-   /**
-    * @param  \Closure(string, string): string  $source
-    */
-   private function document(\Closure $source): string
+   private function document(string $chartSource): string
    {
-      $errors = $this->report->errorChartPng;
-      $warnings = $this->report->warningChartPng;
-
       return (new ReportDocument(
          report: $this->report,
          detailedIssues: $this->detailedIssues(),
-         errorChartSource: $errors === null ? null : $source($errors, self::ERROR_CHART),
-         warningChartSource: $warnings === null ? null : $source($warnings, self::WARNING_CHART),
+         chartSource: $this->report->chartPng === null ? null : $chartSource,
       ))->toHtml();
    }
 
-   private function embedCharts(Email $message): void
+   private function embedChart(Email $message): void
    {
-      $charts = array_filter([
-         self::ERROR_CHART => $this->report->errorChartPng,
-         self::WARNING_CHART => $this->report->warningChartPng,
-      ]);
-
-      foreach ($charts as $name => $png) {
-         $message->embed($png, $name, 'image/png');
+      if ($this->report->chartPng !== null) {
+         $message->embed($this->report->chartPng, self::CHART, 'image/png');
       }
    }
 

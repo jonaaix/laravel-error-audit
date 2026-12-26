@@ -23,7 +23,7 @@ includes warnings, errors, critical, alert and emergency.
 ```
 
 The timezone the report shows its times in, such as `Europe/Berlin`: the period,
-the date in the subject, the charts and when an issue was seen. Left `null`, it
+the date in the subject, the chart and when an issue was seen. Left `null`, it
 is the application's own. Logs and failed jobs are read in the application's
 timezone either way, and so are absolute dates given to `--since` and `--until`.
 
@@ -58,10 +58,10 @@ A period without a single error or warning sends no mail. Enable this to
 receive an "all clear" report anyway — useful as a heartbeat proving the audit
 itself still runs.
 
-## Charts
+## Chart
 
-Mail clients run no JavaScript, so both charts are PNGs drawn with `ext-gd`. No
-GD, no charts — the report still goes out.
+Mail clients run no JavaScript, so the chart is a PNG drawn with `ext-gd`. No GD,
+no chart — the report still goes out.
 
 ```php
 'chart' => [

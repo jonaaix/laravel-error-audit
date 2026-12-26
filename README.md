@@ -23,7 +23,7 @@ Sentry, Kibana and their peers are built for live monitoring at scale. Most appl
 honest answer to one question every morning: **what broke in the last 24 hours, and how often?**
 
 This package answers it. It reads every file based log channel your application defines, groups errors and warnings by cause
-and mails you the result: two numbers, two charts, and one card per issue.
+and mails you the result: two numbers, one chart, and the issues right below.
 
 ## Installation
 
@@ -65,7 +65,7 @@ php artisan error-audit:send --since="48 hours" --dry-run
    addresses it carries.
 3. **Redact** — credentials, tokens, personal data and generated-looking strings are masked before an error message enters the
    report. A message that ends up mostly masked is hidden altogether.
-4. **Deliver** — a responsive email with the number of errors and warnings, a chart for each, and one card per issue with its
+4. **Deliver** — a responsive email with the number of errors and warnings, one chart for both, and every issue with its
    message and the first application frames of its stack trace.
 
 ### Documentation
