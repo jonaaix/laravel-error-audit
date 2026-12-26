@@ -60,14 +60,15 @@ it('opens with the application, the period and the two counts', function (): voi
       ->and($html)->toContain('2 different, up to 104 per hour');
 });
 
-it('leads the subject with the two counts', function (): void {
-   expect((new ErrorAuditMail(ErrorAuditReportFactory::report()))->envelope()->subject)
-      ->toBe('526 errors, 1,444 warnings · Acme IMS · 23 Jul');
+it('leads the subject with the Audit keyword and date, then the two counts, then the app', function (): void {
+   $envelope = (new ErrorAuditMail(ErrorAuditReportFactory::report()))->envelope();
+
+   expect($envelope->subject)->toBe('Audit 23.07. — 526 ERRORS · 1.444 WARNINGS — Acme IMS');
 });
 
-it('words the subject for one and for none', function (): void {
+it('keeps the same subject for one error and no warning', function (): void {
    expect((new ErrorAuditMail(reportWith([], errors: 1, warnings: 0)))->envelope()->subject)
-      ->toBe('1 error, no warnings · Acme IMS · 23 Jul');
+      ->toBe('Audit 23.07. — 1 ERRORS · 0 WARNINGS — Acme IMS');
 });
 
 it('shows the message, the code and how often an issue occurred', function (): void {
