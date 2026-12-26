@@ -53,7 +53,7 @@ it('shows every time in the configured timezone', function (): void {
    $text = view('error-audit::mail.report-text', $mail->content()->with)->render();
 
    expect($report->errorCount)->toBe(1)
-      ->and($mail->envelope()->subject)->toEndWith('23 Jul')
+      ->and($mail->envelope()->subject)->toStartWith('Audit 23.07. — ')
       ->and($mail->render())->toContain('22 Jul 2026, 01:00 to 23 Jul 2026, 01:00')->toContain('daily · 00:30')
       ->and($text)->toContain('22 Jul 2026, 01:00 – 23 Jul 2026, 01:00')
       ->and(errorsPerBucket($report))->toBe(['23.07. 00:00 +02:00' => 1])

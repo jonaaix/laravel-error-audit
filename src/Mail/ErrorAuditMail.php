@@ -26,7 +26,7 @@ class ErrorAuditMail extends Mailable
    public function envelope(): Envelope
    {
       return new Envelope(
-         subject: $this->countsSubject(),
+         subject: $this->statusSubject(),
          using: $this->embedCharts(...),
       );
    }
@@ -94,21 +94,19 @@ class ErrorAuditMail extends Mailable
 
    /**
     * The subject line is the only part of the report that is read on a lock
-    * screen: the two counts first, then which application is talking and the day.
+    * screen: the "Audit" keyword up front so the mail is spotted in a stacked
+    * inbox, then the date so same-day reports sort at a glance, then the two
+    * counts that matter, then which application is talking.
     */
-   private function countsSubject(): string
+   private function statusSubject(): string
    {
       return sprintf(
-         '%s, %s · %s · %s',
-         $this->countOf('{0}no errors|{1}:count error|[2,*]:count errors', $this->report->errorCount),
-         $this->countOf('{0}no warnings|{1}:count warning|[2,*]:count warnings', $this->report->warningCount),
+         '%s %s — %s · %s — %s',
+         __('Audit'),
+         $this->report->periodEnd->format('d.m.'),
+         __(':count ERRORS', ['count' => number_format($this->report->errorCount, 0, ',', '.')]),
+         __(':count WARNINGS', ['count' => number_format($this->report->warningCount, 0, ',', '.')]),
          $this->report->applicationName,
-         $this->report->periodEnd->format('d M'),
       );
-   }
-
-   private function countOf(string $choices, int $count): string
-   {
-      return trans_choice($choices, $count, ['count' => number_format($count)]);
    }
 }
